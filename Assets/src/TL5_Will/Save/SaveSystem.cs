@@ -1,3 +1,4 @@
+// AI use note: The comments in this file were generated with Claude (Anthropic). No code was changed.
 using System;
 using System.IO;
 using System.Threading;
@@ -13,6 +14,7 @@ namespace EscapeThe90s.MetaProgression
     /// </summary>
     public static class SaveSystem
     {
+        // Name of the save file inside Application.persistentDataPath.
         private const string FileName = "metaprogression.json";
 
         // Class diagram: - filePath : string
@@ -37,6 +39,7 @@ namespace EscapeThe90s.MetaProgression
         /// <param name="data">The SaveData memento to persist (must not be null).</param>
         public static void Save(SaveData data)
         {
+            // Null is reported as an error instead of throwing.
             if (data == null)
             {
                 ReportError("Save failed: SaveData was null.");
@@ -48,8 +51,10 @@ namespace EscapeThe90s.MetaProgression
 
             try
             {
+                // Pretty-printed JSON (true) keeps the file readable for debugging.
                 string json = JsonUtility.ToJson(data, true);
 
+                // Make sure the target folder exists before writing.
                 string directory = Path.GetDirectoryName(path);
                 if (!string.IsNullOrEmpty(directory))
                 {
@@ -62,6 +67,7 @@ namespace EscapeThe90s.MetaProgression
                 // 2. Swap it in atomically (replace if a save already exists).
                 Swap(tempPath, path);
             }
+            // Only expected file/path errors are caught; anything else still surfaces as a bug.
             catch (Exception e) when (e is IOException ||
                                       e is UnauthorizedAccessException ||
                                       e is System.Security.SecurityException ||
@@ -86,6 +92,7 @@ namespace EscapeThe90s.MetaProgression
             int typeCount = Enum.GetValues(typeof(UpgradeType)).Length;
             string path = FilePath;
 
+            // First launch: no file yet, so return defaults without reporting an error.
             if (!File.Exists(path))
             {
                 return Defaults(typeCount);
@@ -95,6 +102,8 @@ namespace EscapeThe90s.MetaProgression
             {
                 SaveData data = JsonUtility.FromJson<SaveData>(File.ReadAllText(path));
 
+                // Validation: the level array must have exactly one entry per UpgradeType.
+                // Note: a save from before a new type was added fails here and resets to defaults.
                 if (data != null && data.currency >= 0 && data.upgradeLevels != null
                     && data.upgradeLevels.Length == typeCount
                     && Array.TrueForAll(data.upgradeLevels, l => l >= 0))
@@ -114,15 +123,18 @@ namespace EscapeThe90s.MetaProgression
 
         // ---- Helpers ----
 
+        // Fresh progress: 0 currency and every level at 0.
         private static SaveData Defaults(int typeCount) =>
             new SaveData { currency = 0, upgradeLevels = new int[typeCount] };
 
+        // Logs the error and notifies any listeners.
         private static void ReportError(string message)
         {
             Debug.LogError($"[SaveSystem] {message}");
             OnPersistenceError?.Invoke(message);
         }
 
+        // Removes a leftover temp file after a failed save.
         private static void TryDeleteTemp(string tempPath)
         {
             try
@@ -135,6 +147,8 @@ namespace EscapeThe90s.MetaProgression
             }
         }
 
+        // Replaces the save with the temp file (or moves it if no save exists yet).
+        // Retries up to 5 attempts (4 retries, 25 ms apart) for transient file locks; the 5th failure is thrown to Save.
         private static void Swap(string tempPath, string path)
         {
             for (int attempt = 0; ; attempt++)

@@ -1,3 +1,4 @@
+// AI use note: The comments in this file were generated with Claude (Anthropic). No code was changed.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,15 +8,17 @@ using UnityEngine;
 using EscapeThe90s.MetaProgression;
 using EscapeThe90s.Contracts;
 
+    // Edit Mode tests for UpgradeDefinition and MetaProgressionManager (currency, purchases,
+    // snapshots, starting bonuses). Each test gets a fresh manager with a clean save and cache.
     public class UpgradeSystemTests
     {
-        private const int Max = 3;
+        private const int Max = 3;   // max level used for every test definition
         private static readonly string SavePath =
             Path.Combine(Application.persistentDataPath, "metaprogression.json");
 
         private GameObject go;
         private MetaProgressionManager manager;
-        private string backup;
+        private string backup;   // contents of the real save file, restored in TearDown
 
         // ---- Setup / teardown: isolate from the real save file and static cache ----
 
@@ -29,6 +32,7 @@ using EscapeThe90s.Contracts;
             go = new GameObject("MetaProgressionManager");
             manager = go.AddComponent<MetaProgressionManager>();
 
+            // One definition per UpgradeType, injected into the private "definitions" field by reflection.
             var defs = new List<UpgradeDefinition>();
             foreach (UpgradeType t in Enum.GetValues(typeof(UpgradeType)))
                 defs.Add(Def(t, Max));
@@ -36,6 +40,7 @@ using EscapeThe90s.Contracts;
                 .GetField("definitions", BindingFlags.NonPublic | BindingFlags.Instance)
                 .SetValue(manager, defs);
 
+            // Start from 0 currency and level 0 (definitions are set now, so clamping works).
             manager.RestoreSnapshot(Snapshot(0, 0));
         }
 
@@ -50,6 +55,7 @@ using EscapeThe90s.Contracts;
 
         // ---- Helpers ----
 
+        // Clears the manager's private static cache so tests do not leak state into each other.
         private static void ResetCache() =>
             typeof(MetaProgressionManager)
                 .GetField("cache", BindingFlags.NonPublic | BindingFlags.Static)
@@ -58,10 +64,12 @@ using EscapeThe90s.Contracts;
         private static int TypeCount => Enum.GetValues(typeof(UpgradeType)).Length;
 
         // UpgradeDefinition has only private serialized fields, so build it from JSON.
+        // Test values: baseValue 1, valuePerLevel 5, baseCost 10, costGrowth 2.
         private static UpgradeDefinition Def(UpgradeType t, int max) =>
             JsonUtility.FromJson<UpgradeDefinition>(
                 $"{{\"type\":{(int)t},\"baseValue\":1,\"valuePerLevel\":5,\"baseCost\":10,\"costGrowth\":2,\"maxLevel\":{max}}}");
 
+        // A snapshot with the given currency and every upgrade at the same level.
         private static SaveData Snapshot(int currency, int level)
         {
             var levels = new int[TypeCount];
@@ -69,9 +77,11 @@ using EscapeThe90s.Contracts;
             return new SaveData { currency = currency, upgradeLevels = levels };
         }
 
+        // Cost of the next level, computed with the same formula as the manager.
         private int CostOfNext(UpgradeType t) =>
             Def(t, Max).GetCost(manager.GetUpgradeLevel(t));
 
+        // Stand-in for the real player; records the values the effects send.
         private class FakePlayer : IPlayerPermanentUpgradeReceiver
         {
             public float health, attack, speed;
@@ -82,6 +92,7 @@ using EscapeThe90s.Contracts;
 
         // ---- UpgradeDefinition ----
 
+        // Level 0 gives baseValue (1); level 2 gives 1 + 5 * 2 = 11.
         [Test]
         public void Definition_EffectValue_IsBasePlusPerLevel()
         {
@@ -90,6 +101,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(11f, def.GetEffectValue(2));
         }
 
+        // Cost must rise with each level.
         [Test]
         public void Definition_Cost_IncreasesWithLevel()
         {
@@ -98,6 +110,7 @@ using EscapeThe90s.Contracts;
             Assert.Greater(def.GetCost(2), def.GetCost(1));
         }
 
+        // Each type maps to its matching effect class.
         [Test]
         public void Definition_Effect_MatchesType()
         {
@@ -109,6 +122,7 @@ using EscapeThe90s.Contracts;
 
         // ---- Currency ----
 
+        // A positive amount is added and the event carries the new balance.
         [Test]
         public void AddCurrency_Positive_IncreasesAndRaisesEvent()
         {
@@ -119,6 +133,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(25, raised);
         }
 
+        // Zero and negative amounts change nothing and raise no event.
         [TestCase(0)]
         [TestCase(-10)]
         public void AddCurrency_ZeroOrNegative_IsIgnored(int amount)
@@ -132,6 +147,7 @@ using EscapeThe90s.Contracts;
 
         // ---- CanPurchase ----
 
+        // One short of the cost: cannot buy.
         [Test]
         public void CanPurchase_NotEnoughCurrency_ReturnsFalse()
         {
@@ -139,6 +155,7 @@ using EscapeThe90s.Contracts;
             Assert.IsFalse(manager.CanPurchase(UpgradeType.Health));
         }
 
+        // Exactly the cost: can buy.
         [Test]
         public void CanPurchase_EnoughCurrency_ReturnsTrue()
         {
@@ -146,6 +163,7 @@ using EscapeThe90s.Contracts;
             Assert.IsTrue(manager.CanPurchase(UpgradeType.Health));
         }
 
+        // At max level you cannot buy, however much currency you have.
         [Test]
         public void CanPurchase_AtMaxLevel_ReturnsFalse()
         {
@@ -155,6 +173,7 @@ using EscapeThe90s.Contracts;
 
         // ---- PurchaseUpgrade ----
 
+        // Success: cost deducted (7 left over), level +1, event raised with the new balance.
         [Test]
         public void Purchase_Success_DeductsCostRaisesLevelAndRaisesEvent()
         {
@@ -170,6 +189,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(7, raised);
         }
 
+        // Failure: returns false, currency and level unchanged, no event.
         [Test]
         public void Purchase_Fails_ChangesNothing()
         {
@@ -184,6 +204,7 @@ using EscapeThe90s.Contracts;
             Assert.IsFalse(raised);
         }
 
+        // Buying more times than the max level stops at the max.
         [Test]
         public void Purchase_StopsAtMaxLevel()
         {
@@ -192,6 +213,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(Max, manager.GetUpgradeLevel(UpgradeType.Attack));
         }
 
+        // A purchase is written to disk (read back with SaveSystem.Load).
         [Test]
         public void Purchase_IsPersistedToDisk()
         {
@@ -203,6 +225,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(1, loaded.upgradeLevels[(int)UpgradeType.Health]);
         }
 
+        // The effect value grows after a purchase.
         [Test]
         public void Purchase_IncreasesEffectValue()
         {
@@ -214,6 +237,7 @@ using EscapeThe90s.Contracts;
 
         // ---- Snapshot / Restore ----
 
+        // Create, reset, then restore: currency and levels come back.
         [Test]
         public void Snapshot_RoundTrip_RestoresCurrencyAndLevels()
         {
@@ -227,6 +251,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(2, manager.GetUpgradeLevel(UpgradeType.Health));
         }
 
+        // Editing a snapshot must not change the manager (the array is cloned).
         [Test]
         public void Snapshot_IsACopy()
         {
@@ -235,6 +260,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(0, manager.GetUpgradeLevel(UpgradeType.Health));
         }
 
+        // Levels above max are clamped down to max.
         [Test]
         public void Restore_ClampsLevelsToMax()
         {
@@ -242,6 +268,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(Max, manager.GetUpgradeLevel(UpgradeType.Health));
         }
 
+        // Negative currency is clamped to zero.
         [Test]
         public void Restore_NegativeCurrency_ClampedToZero()
         {
@@ -249,6 +276,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(0, manager.Currency);
         }
 
+        // Restoring null changes nothing.
         [Test]
         public void Restore_Null_IsIgnored()
         {
@@ -258,6 +286,7 @@ using EscapeThe90s.Contracts;
             Assert.AreEqual(1, manager.GetUpgradeLevel(UpgradeType.Health));
         }
 
+        // An older, shorter levels array restores what it has; the rest default to 0.
         [Test]
         public void Restore_ShortLevelArray_MissingEntriesDefaultToZero()
         {
@@ -268,6 +297,8 @@ using EscapeThe90s.Contracts;
 
         // ---- Starting bonuses ----
 
+        // Health, attack and speed values reach the player. MagnetRange is not checked
+        // because its effect is still empty.
         [Test]
         public void ApplyStartingBonuses_SendsUpgradeValuesToPlayer()
         {

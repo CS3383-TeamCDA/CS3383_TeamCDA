@@ -3,7 +3,7 @@
 **Project:** Escape the 90s (Unity / C# PC build)
 **Feature:** TL5 – Meta Progression & Persistent Upgrade System
 **Class:** `SaveSystem` (`«static» «Caretaker»`)
-**Scope of this deliverable:** the `Save(SaveData data)` function and its `Swap` helper
+**Scope of this deliverable:** `Save(SaveData data)` with its `Swap` helper, `Load()`, and the Edit Mode tests that cover them (`SaveSystemTests.cs`)
 
 ---
 
@@ -57,13 +57,12 @@ private static void Swap(string tempPath, string path)
 
 | Member | Purpose |
 | --- | --- |
-| `static void Save(SaveData data)` | The requested function (matches the class diagram signature). |
+| `static void Save(SaveData data)` | Persists a snapshot (matches the class diagram signature). |
+| `static SaveData Load()` | Returns validated saved data or default progress. |
 | `private static string filePath` | From the class diagram. Built lazily as `Application.persistentDataPath/metaprogression.json`. |
-| `static event Action<string> OnPersistenceError` | From Interface Contract §3.1. Needed so `Save` can report failure while keeping the diagram's `void` return type. |
+| `static event Action<string> OnPersistenceError` | From Interface Contract §3.1. Needed so `Save` and `Load` can report failure while keeping the diagram's return types. |
 | `Swap` (private) | Moves the temp file into place, retrying briefly on transient file locks. |
-| `ReportError`, `TryDeleteTemp` (private) | Small helpers used only by `Save`. |
-
-`Load()` is documented separately below.
+| `ReportError`, `TryDeleteTemp` (private) | Small helpers used by `Save` and `Load`. |
 
 ---
 
@@ -129,7 +128,7 @@ void HandleSaveError(string message)
 `Application.persistentDataPath/metaprogression.json`. On Windows this is typically
 `%USERPROFILE%\AppData\LocalLow\<CompanyName>\<ProductName>\metaprogression.json`.
 
-Example file contents:
+Example file contents (one level per `UpgradeType`: Health, Speed, MagnetRange, Attack):
 
 ```json
 {
@@ -137,7 +136,8 @@ Example file contents:
     "upgradeLevels": [
         2,
         1,
-        0
+        0,
+        3
     ]
 }
 ```
@@ -155,7 +155,7 @@ Example file contents:
 | Lock persists, disk full, permission denied, invalid path | Existing save untouched; temp file removed; error logged; `OnPersistenceError` raised. |
 | Existing save present | Replaced only after the new file is fully written. |
 
-Only `IOException` is retried. Errors such as `UnauthorizedAccessException` fail immediately, since waiting will not fix them.
+Only `IOException` is retried. Errors such as `UnauthorizedAccessException` fail immediately, since waiting will not fix them. Each error is also written to the Unity Console with `Debug.LogError`, so a failed save appears as a red `[SaveSystem] Save failed: ...` line even though the game keeps running.
 
 `Save` does not validate gameplay values (for example non-negative currency). Per the Champion Document §8, the save file is treated as untrusted input, so validation belongs in `Load()`.
 
@@ -170,6 +170,8 @@ Only `IOException` is retried. Errors such as `UnauthorizedAccessException` fail
 | No corruption on failure | Create a folder named `metaprogression.json.tmp` so the temp write fails, call `Save`, confirm the original file is unchanged and the event fires. |
 | Stress | Call `Save` repeatedly in a loop; confirm the file is always valid JSON and no `.tmp` file remains. Without `Swap`'s retry this test can fail intermittently on Windows. |
 
+These checks are automated in `SaveSystemTests.cs` (see section 8).
+
 ---
 
 ## 7. Design Notes
@@ -178,15 +180,14 @@ Only `IOException` is retried. Errors such as `UnauthorizedAccessException` fail
 - **Single responsibility:** only `SaveSystem` writes the save file; no other feature does (Champion Document §8).
 - **Diagram vs. document:** the Champion Document refers to a `SaveDataManager` singleton, while the class diagram uses a static `SaveSystem`. This code follows the class diagram, which notes that Singleton was dropped and `SaveSystem` is a static helper.
 - **Main-thread pause:** `Swap` uses `Thread.Sleep`, so a save that keeps hitting a lock can pause the main thread for about 100 ms (4 waits × 25 ms) before it gives up. A coroutine or async retry would avoid this but would make `Save` no longer synchronous.
-- **Not run in Unity:** the `Swap` change has not been compiled or tested in this environment.
-
+- **Not run in Unity by the AI:** the AI did not compile or run `SaveSystem`, `Swap` or the tests. They are to be checked in the Unity editor by the team.
 
 ---
 ---
 
-# Load Function (added)
+# Load Function
 
-**Scope of this addition:** the `Load()` function in `SaveSystem`.
+**Scope of this section:** the `Load()` function in `SaveSystem`.
 
 ## L1. Description
 
@@ -195,7 +196,7 @@ Only `IOException` is retried. Errors such as `UnauthorizedAccessException` fail
 Per Champion Document §8, the save file is treated as untrusted input. Data is accepted only if:
 
 - `currency` is non-negative, and
-- `upgradeLevels` has exactly one entry per `UpgradeType` (Health, Speed, MagnetRange), and
+- `upgradeLevels` has exactly one entry per `UpgradeType` (Health, Speed, MagnetRange, Attack), and
 - every level is non-negative.
 
 Otherwise safe default progress is returned: currency `0` and all levels `0`.
@@ -227,7 +228,7 @@ SaveSystem.OnPersistenceError += message => Debug.LogWarning(message);
 ## L4. Notes and Limits
 
 - **Maximum level is not checked here.** Max levels live in each `UpgradeDefinition`, which the static `SaveSystem` does not know about. Clamping levels to their maximum belongs in `MetaProgressionManager.RestoreSnapshot`.
-- **Adding an `UpgradeType`:** the expected level count follows the enum automatically. Saves written before the new type was added will fail validation and fall back to defaults.
+- **Adding an `UpgradeType`:** the expected level count follows the enum automatically. Saves written before the new type was added (for example the three-level saves from before `Attack`) fail validation and fall back to defaults.
 - **Load does not write.** A rejected file is left on disk and is overwritten by the next `Save`.
 
 ## L5. Testing Notes (maps to Champion Document §7)
@@ -242,6 +243,48 @@ SaveSystem.OnPersistenceError += message => Debug.LogWarning(message);
 ---
 ---
 
+# Automated Tests (SaveSystemTests)
+
+**Class:** `SaveSystemTests` (NUnit, Unity Test Framework, Edit Mode)
+
+## 8.1 Description
+
+Edit Mode tests that exercise the real save file at `Application.persistentDataPath/metaprogression.json`. `SetUp` moves any existing save to a `.test_backup` file and clears the slate; `TearDown` unsubscribes from `OnPersistenceError`, deletes test files, and restores the backup, so a developer's real save is not lost. The expected level count follows `Enum.GetValues(typeof(UpgradeType)).Length`, so the tests adapt when an `UpgradeType` is added.
+
+| Test | Checks |
+| --- | --- |
+| `Save_ValidData_WritesFileAndRaisesNoError` | File written with correct currency and levels; no event. |
+| `Save_NullData_RaisesErrorAndWritesNothing` | Event fires; no file created. |
+| `Save_ExistingFile_ReplacesContents` | Second save overwrites the first. |
+| `Save_Success_LeavesNoTempFile` | No `.tmp` file remains. |
+| `Save_WriteFailure_KeepsOriginalAndRaisesError` | A folder is placed at the temp path to force a write failure; original save unchanged; event fires. |
+| `Save_RepeatedCalls_AlwaysValidJsonAndNoTempFile` | 100 saves in a loop; file always valid, no temp file. |
+| `Load_MissingFile_ReturnsDefaultsWithoutError` | Defaults returned; no event. |
+| `Load_AfterSave_RoundTripsCurrencyAndLevels` | Saved values equal loaded values. |
+| `Load_MalformedJson_ReturnsDefaultsAndRaisesError` | `not json` gives defaults and an event. |
+| `Load_MissingFields_ReturnsDefaultsAndRaisesError` | `{}` gives defaults and an event. |
+| `Load_NegativeCurrency_...` | Rejected; defaults; event. |
+| `Load_NegativeLevel_...` | Rejected; defaults; event. |
+| `Load_WrongLevelCount_...` | One extra level is rejected; defaults; event. |
+| `Load_InvalidFile_IsLeftOnDisk` | `Load` does not modify a rejected file. |
+
+## 8.2 Setup
+
+1. Install **Test Framework** in the Package Manager if it is not present.
+2. Create an Edit Mode test assembly (Test Runner > EditMode > *Create EditMode Test Assembly Folder*).
+3. Because `SaveSystem` is in `Assembly-CSharp`, which test assemblies cannot reference, put the MetaProgression scripts in an assembly definition and add it to the test assembly's **Assembly Definition References**.
+4. Copy `SaveSystemTests.cs` into the test folder and run it from **Window > General > Test Runner**.
+
+## 8.3 Notes and Limits
+
+- **Expected error in the Console:** `Save_WriteFailure_KeepsOriginalAndRaisesError` deliberately makes the temp write fail, so the Console shows `[SaveSystem] Save failed: Access to the path '...metaprogression.json.tmp' is denied.` The test calls `LogAssert.Expect` for this, so a green result means the error was handled correctly. Every test that triggers an error log uses `LogAssert.Expect`, because Unity fails a test on unexpected error logs.
+- **Forcing the failure:** a folder at `metaprogression.json.tmp` works on every platform; a read-only file behaves differently on Windows and macOS/Linux.
+- **Test Runner names:** the assembly node comes from the test `.asmdef` Name field, namespace nodes from the `namespace` line, the class node from the class name or `[TestFixture(TestName = "...")]`, and individual tests from the method name or `[TestCase(TestName = "...")]`. If the namespace no longer starts with `EscapeThe90s.MetaProgression`, add `using EscapeThe90s.MetaProgression;` to the file.
+- A hard crash of the editor mid-test could leave a `.test_backup` file; the next run will not overwrite it.
+
+---
+---
+
 # AI Interaction Log
 
 | # | Request | Result |
@@ -250,6 +293,14 @@ SaveSystem.OnPersistenceError += message => Debug.LogWarning(message);
 | 2 | Asked for the `Load` function, succinct with no extra features, with its documentation added to the previous file. | Added `Load` (validates currency and levels, returns default progress on a missing or invalid file) and the Load Function section. |
 | 3 | Supplied the actual `SaveData` class (public `currency` and `upgradeLevels` fields, no constructor). | Found that `Load` used a constructor and properties `SaveData` does not have; rewrote it to use the public fields, added null checks and a `Defaults` helper, and updated this document. |
 | 4 | Asked what the `??=` notation means. | Explained that it is C#'s null-coalescing assignment operator and how `SaveSystem` uses it to build `filePath` lazily. |
-| 5 | Stress test `Save_RepeatedCalls_AlwaysValidJsonAndNoTempFile` failed with *"Unable to remove the file to be replaced"*. | Diagnosed a transient Windows file lock on `File.Replace`; added the `Swap` helper with up to 5 attempts, 25 ms apart. |
-| 6 | Asked what dependencies `Thread` needs. | Only `using System.Threading;`; noted the ~100 ms worst-case main-thread pause. |
-| 7 | Asked to document `Swap`. | Updated this document (Save steps, `Swap` section, members, behaviour, testing and design notes). |
+| 5 | Asked for Unity test cases for the `SaveSystem` Load and Save functions. | Created `SaveSystemTests.cs` (14 Edit Mode tests) and `SaveSystemTestsDocumentation.md`. |
+| 6 | Asked how to change the names shown in Test Runner (overall name, class header, highlighted namespace node). | Explained the assembly name (`.asmdef`), `[TestFixture(TestName = ...)]`, `[TestCase(TestName = ...)]`, and editing the namespace line. |
+| 7 | Stress test `Save_RepeatedCalls_AlwaysValidJsonAndNoTempFile` failed with *"Unable to remove the file to be replaced"*. | Diagnosed a transient Windows file lock on `File.Replace`; added the `Swap` helper with up to 5 attempts, 25 ms apart. |
+| 8 | Asked what dependencies `Thread` needs. | Only `using System.Threading;`; noted the ~100 ms worst-case main-thread pause. |
+| 9 | Pasted a `[SaveSystem] Save failed: Access ... .tmp is denied` Console error. | Explained it is the expected log from `Save_WriteFailure_KeepsOriginalAndRaisesError`, absorbed by `LogAssert.Expect`. |
+| 10 | Asked to document `Swap`. | Updated this document (Save steps, `Swap` section, members, behaviour, testing and design notes). |
+| 11 | Asked for a new file applying the new information to the documentation. | Created this version: scope now covers the tests, the `Attack` upgrade type (four levels) replaces the old three in the example file and Load rules, and a test section and log entries 5, 6 and 9 were added. |
+
+### Verification
+
+The AI did not compile or run any code in Unity. All code and tests should be checked in the Unity editor by the team.

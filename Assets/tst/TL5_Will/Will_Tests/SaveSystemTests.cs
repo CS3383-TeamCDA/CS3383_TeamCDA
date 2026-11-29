@@ -1,3 +1,4 @@
+// AI use note: The comments in this file were generated with Claude (Anthropic). No code was changed.
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -7,12 +8,14 @@ using UnityEngine.TestTools;
 using EscapeThe90s.MetaProgression;
 using EscapeThe90s.Contracts;
 
+// Edit Mode tests for SaveSystem (Save and Load). They use the real save path, so SetUp moves any
+// existing save aside and TearDown puts it back.
 public class SaveSystemTests
 {
     private static readonly int TypeCount = Enum.GetValues(typeof(UpgradeType)).Length;
 
     private string path, tempPath, backupPath;
-    private int errorCount;
+    private int errorCount;   // counts OnPersistenceError events raised during a test
 
     [SetUp]
     public void SetUp()
@@ -41,6 +44,7 @@ public class SaveSystemTests
 
     private void OnError(string message) => errorCount++;
 
+    // Removes the save, the temp file, and a temp "directory" (used by the write-failure test).
     private void DeleteAll()
     {
         if (File.Exists(path)) File.Delete(path);
@@ -48,9 +52,12 @@ public class SaveSystemTests
         if (Directory.Exists(tempPath)) Directory.Delete(tempPath, true);
     }
 
+    // SaveSystem logs with Debug.LogError; Unity tests fail on unexpected errors, so tests that
+    // trigger one must declare it first.
     private static void ExpectLoggedError() =>
         LogAssert.Expect(LogType.Error, new Regex(@"\[SaveSystem\]"));
 
+    // Valid data with distinct levels (1, 2, 3, ...) so mix-ups between slots would be caught.
     private static SaveData MakeData(int currency)
     {
         var levels = new int[TypeCount];
@@ -58,8 +65,10 @@ public class SaveSystemTests
         return new SaveData { currency = currency, upgradeLevels = levels };
     }
 
+    // Reads the file directly, bypassing SaveSystem.Load.
     private SaveData ReadFile() => JsonUtility.FromJson<SaveData>(File.ReadAllText(path));
 
+    // Builds a comma-separated list of "count" levels set to 1, for hand-written JSON.
     private static string LevelsJson(int count)
     {
         var parts = new string[count];
@@ -69,6 +78,7 @@ public class SaveSystemTests
 
     // ---------------- Save ----------------
 
+    // Happy path: file is written with the right content and no error is raised.
     [Test]
     public void Save_ValidData_WritesFileAndRaisesNoError()
     {
@@ -81,6 +91,7 @@ public class SaveSystemTests
         Assert.AreEqual(0, errorCount);
     }
 
+    // Null data is reported as an error and no file is created.
     [Test]
     public void Save_NullData_RaisesErrorAndWritesNothing()
     {
@@ -92,6 +103,7 @@ public class SaveSystemTests
         Assert.IsFalse(File.Exists(path));
     }
 
+    // A second save overwrites the first (covers the File.Replace branch).
     [Test]
     public void Save_ExistingFile_ReplacesContents()
     {
@@ -102,6 +114,7 @@ public class SaveSystemTests
         Assert.AreEqual(0, errorCount);
     }
 
+    // The temp file must be gone after both a first save and a replacing save.
     [Test]
     public void Save_Success_LeavesNoTempFile()
     {
@@ -111,6 +124,7 @@ public class SaveSystemTests
         Assert.IsFalse(File.Exists(tempPath));
     }
 
+    // Failed write: the original save stays intact and an error is raised.
     [Test]
     public void Save_WriteFailure_KeepsOriginalAndRaisesError()
     {
@@ -126,6 +140,7 @@ public class SaveSystemTests
         Assert.AreEqual(10, ReadFile().currency);
     }
 
+    // Stress test: 100 saves in a row, each time the file is valid and no temp file remains.
     [Test]
     public void Save_RepeatedCalls_AlwaysValidJsonAndNoTempFile()
     {
@@ -141,6 +156,7 @@ public class SaveSystemTests
 
     // ---------------- Load ----------------
 
+    // First launch: no file means defaults and no error.
     [Test]
     public void Load_MissingFile_ReturnsDefaultsWithoutError()
     {
@@ -151,6 +167,7 @@ public class SaveSystemTests
         Assert.AreEqual(0, errorCount);
     }
 
+    // Save then Load returns the same currency and levels.
     [Test]
     public void Load_AfterSave_RoundTripsCurrencyAndLevels()
     {
@@ -164,6 +181,9 @@ public class SaveSystemTests
         Assert.AreEqual(0, errorCount);
     }
 
+    // The tests below feed Load a bad file. Each expects default progress plus exactly one error.
+
+    // Not JSON at all.
     [Test]
     public void Load_MalformedJson_ReturnsDefaultsAndRaisesError()
     {
@@ -177,6 +197,7 @@ public class SaveSystemTests
         Assert.AreEqual(1, errorCount);
     }
 
+    // Valid JSON but no levels array (fails the null check).
     [Test]
     public void Load_MissingFields_ReturnsDefaultsAndRaisesError()
     {
@@ -190,6 +211,7 @@ public class SaveSystemTests
         Assert.AreEqual(1, errorCount);
     }
 
+    // Negative currency is rejected.
     [Test]
     public void Load_NegativeCurrency_ReturnsDefaultsAndRaisesError()
     {
@@ -204,6 +226,7 @@ public class SaveSystemTests
         Assert.AreEqual(1, errorCount);
     }
 
+    // A single negative level rejects the whole file.
     [Test]
     public void Load_NegativeLevel_ReturnsDefaultsAndRaisesError()
     {
@@ -221,6 +244,7 @@ public class SaveSystemTests
         Assert.AreEqual(1, errorCount);
     }
 
+    // Level array longer than the enum is rejected (a shorter one would be too).
     [Test]
     public void Load_WrongLevelCount_ReturnsDefaultsAndRaisesError()
     {
@@ -235,6 +259,7 @@ public class SaveSystemTests
         Assert.AreEqual(1, errorCount);
     }
 
+    // Load never deletes or overwrites an invalid file, so it can be inspected or recovered.
     [Test]
     public void Load_InvalidFile_IsLeftOnDisk()
     {
