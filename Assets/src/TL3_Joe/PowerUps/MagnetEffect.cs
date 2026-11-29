@@ -15,6 +15,7 @@ namespace EscapeThe90s.PowerUps
         }
 
         public override void Apply(IPowerUpTarget target, int stackCount)
+        // public void Apply(IPowerUpTarget target, int stackCount)
         {
             Debug.Log($"[MagnetEffect] Apply: radius {BoostedRadius}");
             target.SetPickupRadius(BoostedRadius);

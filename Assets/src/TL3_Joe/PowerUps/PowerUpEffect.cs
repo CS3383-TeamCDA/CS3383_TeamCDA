@@ -72,8 +72,11 @@ namespace EscapeThe90s.PowerUps
         }
 
         public virtual void Apply(IPowerUpTarget target, int stackCount)
+        // public void Apply(IPowerUpTarget target, int stackCount)
+
         {
             Debug.Log($"[PowerUpEffect base] Apply on {GetType().Name}, stack {stackCount}: generic behavior only.");
+            BaseApplyMessage.Show($"BASE PowerUpEffect.Apply() ran on {GetType().Name}: no effect");
         }
 
         /// <summary>Undoes a temporary effect by restoring the saved stat.</summary>
@@ -87,6 +90,43 @@ namespace EscapeThe90s.PowerUps
         {
             Debug.Log($"[PowerUpEffect base] CreateSnapshot on {GetType().Name}: no stat saved, returning null.");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Draws the base Apply() message on screen for a few seconds, so static binding
+    /// (base Apply running instead of the override) is visible in the game view.
+    /// </summary>
+    internal class BaseApplyMessage : MonoBehaviour
+    {
+        private const float ShowSeconds = 3f;
+
+        private static BaseApplyMessage instance;
+
+        private string message;
+        private float hideAt;
+        private GUIStyle style;
+
+        public static void Show(string text)
+        {
+            if (instance == null)
+                instance = new GameObject("BaseApplyMessage").AddComponent<BaseApplyMessage>();
+
+            instance.message = text;
+            instance.hideAt = Time.unscaledTime + ShowSeconds;
+        }
+
+        void OnGUI()
+        {
+            if (Time.unscaledTime > hideAt)
+                return;
+
+            if (style == null)
+            {
+                style = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold };
+                style.normal.textColor = Color.red;
+            }
+            GUI.Label(new Rect(20, 110, Screen.width - 40, 60), message, style);
         }
     }
 }

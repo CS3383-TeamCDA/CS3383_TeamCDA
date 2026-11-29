@@ -17,6 +17,7 @@ namespace EscapeThe90s.PowerUps
         }
 
         public override void Apply(IPowerUpTarget target, int stackCount)
+        // public void Apply(IPowerUpTarget target, int stackCount)
         {
             if (target == null)
                 throw new ArgumentNullException(nameof(target));
