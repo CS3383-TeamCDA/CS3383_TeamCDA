@@ -1,20 +1,24 @@
+
+
+
+
 #Upgrade Menu
 
 
 
 <table>
 <tr>
-<td width="40%">
+<td width="30%">
 
-★★★★★ (115 Reviews)
-Author: Will Wotherspoon
-$1.99
-Version 1.0
+★★★★★ (115 Reviews)  
+Author: Will Wotherspoon  
+$1.99  
+Version 1.0  
 
 </td>
-<td width="60%">
+<td width="50%">
 
-video here
+https://github.com/user-attachments/assets/e6577ee5-caf0-4cf4-a256-6346c7401f4c
 
 </td>
 </tr>
