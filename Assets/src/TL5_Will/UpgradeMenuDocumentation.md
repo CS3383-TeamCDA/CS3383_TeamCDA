@@ -1,10 +1,4 @@
-
-
-
-
-#Upgrade Menu
-
-
+# Upgrade Menu
 
 <table>
 <tr>
