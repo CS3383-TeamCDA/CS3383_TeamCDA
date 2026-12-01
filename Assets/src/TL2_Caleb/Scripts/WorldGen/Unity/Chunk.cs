@@ -21,8 +21,20 @@ namespace EscapeThe90s.WorldGen
         /// <summary>Uses the same runtime kind contract for coordinate terrain with its shared pooled renderer.</summary>
         public void PopulateCoordinate(CoordinateChunkView view, WorldChunkData data, IWorldProfile profile, WorldArt art)
         {
+            Populate(view, data, profile, art);
+        }
+
+        /// <summary>Renders flat coordinate terrain while preserving arbitrary explicit tile snapshots.</summary>
+        public virtual void Populate(CoordinateChunkView view, WorldChunkData data, IWorldProfile profile, WorldArt art)
+        {
+            PopulateTerrain(view, data, profile, art, repeatFirstColumn: data.UsesColumnHeights);
+        }
+
+        protected void PopulateTerrain(CoordinateChunkView view, WorldChunkData data, IWorldProfile profile,
+            WorldArt art, bool repeatFirstColumn)
+        {
             if (data.TerrainKind != Kind) throw new InvalidOperationException("Coordinate terrain behavior does not match its data.");
-            view.RenderTerrain(data, profile, art);
+            view.RenderTerrain(data, profile, art, repeatFirstColumn);
         }
 
         public void Initialize()

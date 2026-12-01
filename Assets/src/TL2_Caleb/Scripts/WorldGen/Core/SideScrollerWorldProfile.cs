@@ -51,23 +51,61 @@ namespace EscapeThe90s.WorldGen
             _rightOpeningAccent = GetOriginalLotAccent(WorldConstants.WorldSpawnSafeBlocks - 1);
         }
 
+        public int GetBiome(int chunkX) => _biomeField.GetBiome(chunkX);
+
         public WorldChunkData GenerateChunk(WorldChunkCoord coordinate)
         {
             WorldChunkKind kind = _terrainStamps.GetChunkKind(coordinate);
-            var groundEnds = new byte[WorldChunkCoord.Size];
-            for (int localX = 0; localX < groundEnds.Length; localX++)
-            {
-                int x = coordinate.MinCellX + localX;
-                if (_terrainStamps.IsGapColumn(x)) continue;
-                int surface = _terrainStamps.SurfaceHeightAt(x);
-                if (surface >= coordinate.MinCellY)
-                    groundEnds[localX] = surface >= coordinate.MaxCellY
-                        ? (byte)WorldChunkCoord.Size : (byte)(surface - coordinate.MinCellY + 1);
-            }
-
             int biome = _biomeField.GetBiome(coordinate.X);
             ulong hash = WorldHash.Combine(_terrainStamps.ContentHash(_seed, coordinate), biome);
-            var spawns = CreateSpawnLocations(coordinate, kind, hash);
+            IGenerationStrategy strategy = kind == WorldChunkKind.Surface ? SurfaceStrategy : FillStrategy;
+            return strategy.Generate(this, coordinate, kind, biome, hash);
+        }
+
+        private interface IGenerationStrategy
+        {
+            WorldChunkData Generate(SideScrollerWorldProfile profile, WorldChunkCoord coordinate,
+                WorldChunkKind kind, int biome, ulong hash);
+        }
+
+        private static readonly IGenerationStrategy SurfaceStrategy = new SurfaceChunkGenerationStrategy();
+        private static readonly IGenerationStrategy FillStrategy = new UniformChunkGenerationStrategy();
+
+        private sealed class SurfaceChunkGenerationStrategy : IGenerationStrategy
+        {
+            public WorldChunkData Generate(SideScrollerWorldProfile profile, WorldChunkCoord coordinate,
+                WorldChunkKind kind, int biome, ulong hash)
+            {
+                var groundEnds = new byte[WorldChunkCoord.Size];
+                for (int localX = 0; localX < groundEnds.Length; localX++)
+                {
+                    int x = coordinate.MinCellX + localX;
+                    if (profile._terrainStamps.IsGapColumn(x)) continue;
+                    int surface = profile._terrainStamps.SurfaceHeightAt(x);
+                    if (surface >= coordinate.MinCellY)
+                        groundEnds[localX] = surface >= coordinate.MaxCellY
+                            ? (byte)WorldChunkCoord.Size : (byte)(surface - coordinate.MinCellY + 1);
+                }
+                var spawns = profile.CreateSpawnLocations(coordinate, hash);
+                return profile.CreateSnapshot(coordinate, kind, biome, hash, groundEnds, spawns);
+            }
+        }
+
+        private sealed class UniformChunkGenerationStrategy : IGenerationStrategy
+        {
+            public WorldChunkData Generate(SideScrollerWorldProfile profile, WorldChunkCoord coordinate,
+                WorldChunkKind kind, int biome, ulong hash)
+            {
+                var groundEnds = new byte[WorldChunkCoord.Size];
+                if (kind == WorldChunkKind.Solid)
+                    for (int i = 0; i < groundEnds.Length; i++) groundEnds[i] = WorldChunkCoord.Size;
+                return profile.CreateSnapshot(coordinate, kind, biome, hash, groundEnds, Array.Empty<SpawnLocation>());
+            }
+        }
+
+        private WorldChunkData CreateSnapshot(WorldChunkCoord coordinate, WorldChunkKind kind, int biome,
+            ulong hash, byte[] groundEnds, SpawnLocation[] spawns)
+        {
             float distance = coordinate.MinCellX - _surfaceBaseline;
             float difficulty = distance <= 0f ? 0f : distance / _distancePerDifficulty;
             hash = WorldHash.Combine(hash, (int)kind);
@@ -97,9 +135,8 @@ namespace EscapeThe90s.WorldGen
         { return CoordinateBuildingPlacement.FitsBiome(_biomeField, biome, minimumWorldX, maximumWorldX); }
         public WorldChunkKind GetChunkKind(WorldChunkCoord coordinate) { return _terrainStamps.GetChunkKind(coordinate); }
 
-        SpawnLocation[] CreateSpawnLocations(WorldChunkCoord coordinate, WorldChunkKind kind, ulong hash)
+        SpawnLocation[] CreateSpawnLocations(WorldChunkCoord coordinate, ulong hash)
         {
-            if (kind != WorldChunkKind.Surface) return Array.Empty<SpawnLocation>();
             if (!TryChooseSurfaceCell(coordinate, hash, out int surfaceCellX)) return Array.Empty<SpawnLocation>();
             int enemyPhase = (int)(_seed % 3UL);
             float normalizedX = (coordinate.LocalIndexX(surfaceCellX) + 0.5f) / WorldChunkCoord.Size;

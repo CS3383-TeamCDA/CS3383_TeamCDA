@@ -36,6 +36,8 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     Rigidbody2D _playerBody;
     IGameplaySessionState _sessionState;
     Collider2D _playerCollider;
+    private readonly TL2StateOwner _stateOwner = new TL2StateOwner();
+    private string _checkpointStatus;
     int _safeColumn;
     int _groundMask;
     CameraFollow _cameraFollow;
@@ -58,6 +60,17 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     EscapeThe90s.WorldGen.Integration.GeneratedStreetContent _generatedContent;
     EscapeThe90s.WorldGen.Integration.GeneratedCoordinateContent _generatedCoordinateContent;
     CoordinateWorldStreamer _coordinateWorld;
+    private BiomeMusicPlayer _musicPlayer;
+    private ChunkGate _openingGate;
+    private bool _openingGateOpen;
+    public bool IsOpeningGateOpen => _openingGate != null ? _openingGate.IsOpen : _openingGateOpen;
+
+    public void SetOpeningGateOpen(bool open)
+    {
+        _openingGateOpen = open;
+        if (_openingGate != null) _openingGate.SetOpen(open);
+    }
+
     string _message = "";
     readonly List<StreetEdge> _mapEdges = new List<StreetEdge>();
     readonly List<Int2> _mapArcades = new List<Int2>();
@@ -118,8 +131,14 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
             _generatedCoordinateContent = GetComponent<EscapeThe90s.WorldGen.Integration.GeneratedCoordinateContent>();
             if (_generatedCoordinateContent == null) _generatedCoordinateContent = gameObject.AddComponent<EscapeThe90s.WorldGen.Integration.GeneratedCoordinateContent>();
             _coordinateWorld.Initialize(settings, art, _player, _playerBody);
+            if (settings.Music != null)
+            {
+                if (!TryGetComponent(out _musicPlayer)) _musicPlayer = gameObject.AddComponent<BiomeMusicPlayer>();
+                _musicPlayer.Initialize(_player, _coordinateWorld.Profile, settings.Music);
+            }
             _coordinateWorld.SetChunkDebugEnabled(_showChunkDebug);
             _generatedCoordinateContent.Initialize(_coordinateWorld, art, _player, enemyPrefabsByKind);
+            CreateOpeningGate();
             _safeColumn = 0;
             _groundMask = LayerMask.GetMask("Ground");
             _playerCollider = _player.GetComponent<CapsuleCollider2D>();
@@ -206,6 +225,56 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
         if (ConfirmPressed() && _intersectionController.Exits.Length > 0)
             TravelExit(_intersectionController.ActiveIntersection,
                 _intersectionController.Exits[_intersectionController.SelectedExit]);
+    }
+
+    private void CreateOpeningGate()
+    {
+        if (_playerBody == null) return;
+        var gateObject = new GameObject("Opening checkpoint");
+        gateObject.transform.SetParent(transform, false);
+        _openingGate = gateObject.AddComponent<ChunkGate>();
+        _openingGate.Initialize(_coordinateWorld, _playerBody, settings);
+        _openingGate.SetOpen(_openingGateOpen);
+    }
+
+    public void SaveCheckpoint()
+    {
+        if (_coordinateWorld == null || _player == null) return;
+        _coordinateWorld.StreamOnce();
+        Vector3 position = _player.position;
+        ILevelProgress progress = _coordinateWorld.Progress;
+        _stateOwner.Save(new LevelStateMemento(_coordinateWorld.RunSeed, position.x, position.y,
+            progress.GetCurrentDistance(), progress.GetCurrentDifficulty(), _safeColumn, IsOpeningGateOpen));
+        _checkpointStatus = "Checkpoint saved.";
+    }
+
+    public bool LoadCheckpoint()
+    {
+        if (_coordinateWorld == null || _player == null) return false;
+        if (!_stateOwner.TryLoad(out LevelStateMemento checkpoint))
+        {
+            _checkpointStatus = "No valid checkpoint.";
+            return false;
+        }
+        bool seedChanged = checkpoint.Seed != _coordinateWorld.RunSeed;
+        var position = new Vector2(checkpoint.X, checkpoint.Y);
+        if (_playerBody != null) _playerBody.position = position;
+        _player.position = new Vector3(position.x, position.y, _player.position.z);
+        StopPlayer();
+        _coordinateWorld.Initialize(settings, art, _player, _playerBody, checkpoint);
+        _generatedCoordinateContent.Initialize(_coordinateWorld, art, _player, enemyPrefabsByKind);
+        if (_musicPlayer != null) _musicPlayer.SetProfile(_coordinateWorld.Profile);
+        if (seedChanged && _openingGate != null)
+        {
+            _openingGate.gameObject.SetActive(false);
+            Destroy(_openingGate.gameObject);
+            CreateOpeningGate();
+        }
+        SetOpeningGateOpen(checkpoint.GateOpen);
+        _safeColumn = checkpoint.SafeColumn;
+        _coordinateWorld.StreamOnce();
+        _checkpointStatus = "Checkpoint loaded.";
+        return true;
     }
 
     void UpdatePitRecovery()
@@ -422,10 +491,17 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     {
         if (coordinateWorldMode && _coordinateWorld != null)
         {
-            GUILayout.BeginArea(new Rect(12, 12, 380, 85), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(12, 12, 380, 165), GUI.skin.box);
             GUILayout.Label("ESCAPE THE 90s  /  ENDLESS WORLD");
             GUILayout.Label("Coordinate chunks: 16×16 tiles   Loaded: " + _coordinateWorld.LoadedChunkCount);
             GUILayout.Label("Move with A/D    Jump with Space");
+            if (_openingGate != null && !_openingGate.IsOpen)
+                GUILayout.Label("Jump into the turquoise switch to open the red gate.");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Save checkpoint")) SaveCheckpoint();
+            if (GUILayout.Button("Load checkpoint")) LoadCheckpoint();
+            GUILayout.EndHorizontal();
+            if (!string.IsNullOrEmpty(_checkpointStatus)) GUILayout.Label(_checkpointStatus);
             GUILayout.EndArea();
             return;
         }

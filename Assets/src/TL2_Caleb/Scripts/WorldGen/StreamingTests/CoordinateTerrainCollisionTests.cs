@@ -58,6 +58,28 @@ namespace EscapeThe90s.WorldGen.Tests
             finally { Object.DestroyImmediate(root); }
         }
 
+        [Test]
+        public void CoordinateRamp_RenderedTilesFollowEachSurfaceColumn()
+        {
+            var profile = new SideScrollerWorldProfile(431);
+            var art = AssetDatabase.LoadAssetAtPath<WorldArt>("Assets/src/TL2_Caleb/Art/WorldGen/WorldArt.asset");
+            var root = new GameObject("Ramp dispatch regression");
+            try
+            {
+                var view = root.AddComponent<CoordinateChunkView>();
+                var coord = new WorldChunkCoord(-24, 0);
+                WorldChunkData data = profile.GenerateChunk(coord);
+                Assert.AreEqual(6, profile.GetSurfaceHeight(coord.MinCellX));
+                Assert.AreEqual(7, profile.GetSurfaceHeight(coord.MinCellX + 2));
+                view.Populate(data, profile, art);
+                Assert.IsInstanceOf<RampChunk>(view.Behavior);
+                var map = view.GetComponentInChildren<UnityEngine.Tilemaps.Tilemap>();
+                int mask = DualGrid.MaskAt(profile, coord.MinCellX + 2, 7);
+                Assert.AreSame(art.GetGroundTile(mask), map.GetTile(new Vector3Int(2, 7, 0)));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [TestCase(431UL, -24, 24)]
         [TestCase(9281UL, -24, 24)]
         public void CoordinateCollider_FeatureChunks_AgreesWithEveryTileCenter(ulong seed, int first, int last)

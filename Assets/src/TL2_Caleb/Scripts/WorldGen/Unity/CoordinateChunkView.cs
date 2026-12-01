@@ -59,10 +59,10 @@ namespace EscapeThe90s.WorldGen
         public void Populate(WorldChunkData data, IWorldProfile profile, WorldArt art)
         {
             Behavior = data.TerrainKind == ChunkKind.Gap ? (Chunk)_gap : data.TerrainKind == ChunkKind.Ramp ? _ramp : _ground;
-            Behavior.PopulateCoordinate(this, data, profile, art);
+            Behavior.Populate(this, data, profile, art);
         }
 
-        internal void RenderTerrain(WorldChunkData data, IWorldProfile profile, WorldArt art)
+        internal void RenderTerrain(WorldChunkData data, IWorldProfile profile, WorldArt art, bool repeatFirstColumn)
         {
             ContentHash = data.ContentHash;
             FillKind = data.Kind;
@@ -75,6 +75,12 @@ namespace EscapeThe90s.WorldGen
             // border and use the snapshot for the interior of this pooled chunk.
             for (int x = -1; x < Size; x++)
             {
+                if (repeatFirstColumn && x > 0)
+                {
+                    int bottomBorder = profile.IsFilled(x0 + x, y0 - 1) ? 1 : 0;
+                    _filledColumns[x + 1] = (_filledColumns[1] & ~1) | bottomBorder;
+                    continue;
+                }
                 int column = profile.IsFilled(x0 + x, y0 - 1) ? 1 : 0;
                 for (int y = 0; y < Size; y++)
                 {

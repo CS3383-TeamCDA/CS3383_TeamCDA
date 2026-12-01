@@ -6,6 +6,9 @@ namespace EscapeThe90s.WorldGen
     [CreateAssetMenu(menuName = "Escape the 90s/World Gen Settings", fileName = "WorldGenSettings")]
     public class WorldGenSettings : ScriptableObject
     {
+        [SerializeField] private BiomeMusic _music;
+        public BiomeMusic Music => _music;
+
         public long seed = 12345;
         [Tooltip("Index = biome id. Leave empty to use built-in defaults for all biomes.")]
         public BiomeDefinition[] biomes;
@@ -26,6 +29,14 @@ namespace EscapeThe90s.WorldGen
         [SerializeField, Min(WorldConstants.WorldGapApproachCells)] private int _worldGapApproachCells = WorldConstants.WorldGapApproachCells;
         [SerializeField, Min(WorldConstants.WorldSpawnSafeBlocks)] private int _worldSpawnSafeBlocks = WorldConstants.WorldSpawnSafeBlocks;
         [SerializeField, Min(1)] int _distancePerDifficulty = WorldConstants.WorldDistancePerDifficulty;
+
+        [Header("Opening checkpoint")]
+        [SerializeField, Range(1, WorldChunkCoord.Size - 1)] private int _openingGateSwitchDistance = 5;
+        [SerializeField, Min(0f)] private float _openingGateSwitchHeight = 3f;
+        [SerializeField, Min(1f)] private float _openingGateHeight = 20f;
+        public int OpeningGateSwitchDistance => Mathf.Clamp(_openingGateSwitchDistance, 1, WorldChunkCoord.Size - 1);
+        public float OpeningGateSwitchHeight => Mathf.Max(0f, _openingGateSwitchHeight);
+        public float OpeningGateHeight => Mathf.Max(1f, _openingGateHeight);
 
         [Header("Coordinate world streaming")]
         [SerializeField, Min(0)] int _streamBehindChunks = 2;

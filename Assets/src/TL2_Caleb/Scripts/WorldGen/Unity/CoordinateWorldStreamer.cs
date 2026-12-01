@@ -48,18 +48,22 @@ namespace EscapeThe90s.WorldGen
             return _store != null && _store.TryGetContentHash(coordinate, out hash);
         }
 
-        public void Initialize(WorldGenSettings settings, WorldArt worldArt, Transform target, Rigidbody2D body)
+        public long RunSeed { get; private set; }
+
+        public void Initialize(WorldGenSettings settings, WorldArt worldArt, Transform target, Rigidbody2D body,
+            LevelStateMemento checkpoint = null)
         {
             if (settings == null || worldArt == null || target == null)
             {
                 Debug.LogError("CoordinateWorldStreamer needs world settings, art, and a target.", this);
                 return;
             }
-            if (_store != null) _store.Clear();
+            if (_store != null) _store.Release();
 
             _art = worldArt;
             _target = target;
-            _profile = new SideScrollerWorldProfile(settings.SeedValue, settings.WorldSurfaceBaseline,
+            RunSeed = checkpoint != null ? checkpoint.Seed : settings.seed;
+            _profile = new SideScrollerWorldProfile(unchecked((ulong)RunSeed), settings.WorldSurfaceBaseline,
                 settings.WorldSurfaceVariation, settings.WorldSurfaceAnchorSpan, settings.WorldFloorCellY,
                 settings.DistancePerDifficulty, settings.BiomeCount, settings.WorldBiomeRegionSpanChunks,
                 settings.WorldCityBlockLengthCells, settings.WorldCityBlockFlatHalfWidthCells,
@@ -70,6 +74,12 @@ namespace EscapeThe90s.WorldGen
             _motionSource = new RigidbodyPlayerMotionSource(body, target);
             _progress = new LevelProgress(new DifficultyProgression(settings.DistancePerDifficulty));
             _originX = _motionSource.GetPosition().X;
+            if (checkpoint != null)
+            {
+                _originX = 0f;
+                _progress.AdvanceDistance(checkpoint.Distance);
+                _progress.SetDifficulty(checkpoint.Difficulty);
+            }
 
             int columns = settings.StreamBehindChunks + settings.StreamMaxAheadChunks +
                 settings.StreamHysteresisChunks * 2 + 1;

@@ -14,6 +14,7 @@ namespace EscapeThe90s.WorldGen
         public WorldChunkCoord Coordinate { get; private set; }
         public WorldChunkKind Kind { get; private set; }
         public ChunkKind TerrainKind { get; private set; }
+        public bool UsesColumnHeights => _groundEnds != null;
         public int Biome { get; private set; }
         public int WorldFloorCellY { get; private set; }
         public float Difficulty { get; private set; }

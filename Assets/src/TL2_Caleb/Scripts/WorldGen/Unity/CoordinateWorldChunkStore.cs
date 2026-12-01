@@ -205,6 +205,15 @@ namespace EscapeThe90s.WorldGen
             }
         }
 
+        internal void Release()
+        {
+            Clear();
+            DisposeMeasurements();
+            if (_viewRoot == null) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(_viewRoot.gameObject);
+            else UnityEngine.Object.DestroyImmediate(_viewRoot.gameObject);
+        }
+
         public void Clear()
         {
             _recycle.Clear();
