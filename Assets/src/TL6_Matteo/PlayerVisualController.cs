@@ -51,24 +51,36 @@ public class PlayerVisualController : MonoBehaviour
 
     private void UpdateAiming()
     {
-        if (playerCamera == null)
-            playerCamera = Camera.main;
-
-        if (playerCamera == null || combatInput == null)
+        if (combatInput == null)
             return;
 
-        Vector2 screenPosition = combatInput.AimScreenPosition;
+        Vector2 rawDirection;
 
-        Vector3 mouseWorld = playerCamera.ScreenToWorldPoint(
-            new Vector3(
-                screenPosition.x,
-                screenPosition.y,
-                -playerCamera.transform.position.z
-            )
-        );
+        if (combatInput.IsUsingGamepad)
+        {
+            rawDirection = combatInput.AimStickDirection;
+        }
+        else
+        {
+            if (playerCamera == null)
+                playerCamera = Camera.main;
 
-        Vector2 rawDirection =
-            (Vector2)mouseWorld - (Vector2)transform.position;
+            if (playerCamera == null)
+                return;
+
+            Vector2 screenPosition = combatInput.AimScreenPosition;
+
+            Vector3 mouseWorld = playerCamera.ScreenToWorldPoint(
+                new Vector3(
+                    screenPosition.x,
+                    screenPosition.y,
+                    -playerCamera.transform.position.z
+                )
+            );
+
+            rawDirection =
+                (Vector2)mouseWorld - (Vector2)transform.position;
+        }
 
         Vector2 aimDirection = EightDirectionAim.Snap(rawDirection);
 
