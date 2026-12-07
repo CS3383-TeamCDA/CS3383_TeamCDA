@@ -8,7 +8,6 @@ using EscapeThe90s.Infrastructure.Unity;
 using EscapeThe90s.PowerUps;
 using LegacyUnityPublisher = EscapeThe90s.Dependencies.Unity.IUnityGameStateEventPublisher;
 using UnityEngine;
-using UnityPipeline.Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace EscapeThe90s.Composition
 {

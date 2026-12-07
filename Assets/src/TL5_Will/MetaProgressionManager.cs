@@ -4,7 +4,6 @@ using System;
 using System.Threading;
 using UnityEngine;
 using System.Collections.Generic;
-using UnityEditor.Overlays;   // Editor-only namespace; will break a player build and should be removed.
 using System.ComponentModel.Design;
 using EscapeThe90s.Infrastructure.Unity;
 

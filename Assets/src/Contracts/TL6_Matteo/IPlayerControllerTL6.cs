@@ -1,5 +1,3 @@
-using UnityEngine;
-
 namespace EscapeThe90s.Contracts
 {
     public interface IPlayerControllerTL6
