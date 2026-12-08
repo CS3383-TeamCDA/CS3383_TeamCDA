@@ -28,8 +28,17 @@ namespace EscapeThe90s.HUD
             base.Hide();
         }
 
+        // Uses the Inspector's maximumHealth. Prefer the overload with the player's real max health,
+        // which grows with health upgrades.
         public void UpdateHealthDisplay(int health)
         {
+            UpdateHealthDisplay(health, maximumHealth);
+        }
+
+        public void UpdateHealthDisplay(int health, int maxHealth)
+        {
+            maxHealth = Mathf.Max(1, maxHealth);
+
             if (healthText != null)
             {
                 healthText.text = $"Health: {health}";
@@ -38,14 +47,14 @@ namespace EscapeThe90s.HUD
             if (healthBar != null)
             {
                 healthBar.minValue = 0;
-                healthBar.maxValue = Mathf.Max(1, maximumHealth);
+                healthBar.maxValue = maxHealth;
                 healthBar.value = health;
             }
 
-            UpdateHearts(health);
+            UpdateHearts(health, maxHealth);
         }
 
-        private void UpdateHearts(int health)
+        private void UpdateHearts(int health, int maxHealth)
         {
             if (hearts == null || hearts.Length == 0)
             {
@@ -60,7 +69,6 @@ namespace EscapeThe90s.HUD
 
             // Each heart is worth maxHealth / usableHearts (20% with 5 hearts). A heart only disappears once its whole
             // share is gone, so 81-99% still shows 5 hearts and 80% shows 4. Integer ceiling avoids float rounding.
-            int maxHealth = Mathf.Max(1, maximumHealth);
             int clampedHealth = Mathf.Clamp(health, 0, maxHealth);
             int heartsShown = (clampedHealth * usableHearts + maxHealth - 1) / maxHealth;
 

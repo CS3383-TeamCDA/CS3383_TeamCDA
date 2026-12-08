@@ -74,7 +74,7 @@ namespace EscapeThe90s.HUD
 
         private void HandlePlayerHealthChanged(int current, int max)
         {
-            UpdateHealth(current);
+            UpdateHealth(current, max);
         }
 
         private void HandleStateTypeChanged(GameStateChange change)
@@ -96,8 +96,10 @@ namespace EscapeThe90s.HUD
                 return;
             }
 
+            // MaxHealth also reads 0 before PlayerHealth.Awake; UpdateHealth then falls back to the panel's default maximum.
             int health = playerHealth.CurrentHealth;
-            UpdateHealth(health > 0 ? health : playerHealth.MaxHealth);
+            int maxHealth = playerHealth.MaxHealth;
+            UpdateHealth(health > 0 ? health : maxHealth, maxHealth);
         }
 
         private void OnDestroy()
@@ -144,6 +146,20 @@ namespace EscapeThe90s.HUD
         {
             currentHealth = Mathf.Max(0, health);
             hudPanel.UpdateHealthDisplay(currentHealth);
+        }
+
+        // Hearts and the health bar are a share of maxHealth, which grows with health upgrades,
+        // so the player's real maximum must be used rather than the panel's fixed default.
+        public void UpdateHealth(int health, int maxHealth)
+        {
+            if (maxHealth <= 0)
+            {
+                UpdateHealth(health);
+                return;
+            }
+
+            currentHealth = Mathf.Max(0, health);
+            hudPanel.UpdateHealthDisplay(currentHealth, maxHealth);
         }
 
         public void UpdateScore(int score)
