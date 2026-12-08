@@ -103,6 +103,20 @@ public class HUDHeartsTests
         Assert.AreEqual(5, CountVisibleHearts());
     }
 
+    // A health upgrade raises the player's maximum above the panel's default of 100,
+    // so each heart is 20% of the real maximum (30 health with a 150 maximum).
+    [TestCase(150, 150, 5)]
+    [TestCase(90, 150, 3)]
+    [TestCase(121, 150, 5)]
+    [TestCase(120, 150, 4)]
+    [TestCase(1, 150, 1)]
+    public void UpdateHealthDisplay_UpgradedMaximum_ShowsOneHeartPerTwentyPercentOfIt(int health, int maxHealth, int expectedHearts)
+    {
+        panel.UpdateHealthDisplay(health, maxHealth);
+
+        Assert.AreEqual(expectedHearts, CountVisibleHearts());
+    }
+
     [Test]
     public void HeartsLeftUnassigned_UsesChildrenOfHeartsObject()
     {
