@@ -144,7 +144,7 @@ MonoBehaviour:
   coinsPerLevel: 2
   meleeDamagePerLevel: 2
   rangedDamagePerLevel: 2
-  speed: 4.5
+  speed: 6.75
   awareness: 0
   awarenessUpgradeInterval: 6
   awarenessUpgradeChance: 0.5
