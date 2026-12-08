@@ -74,6 +74,7 @@ public sealed class TurretBossVisualRig : MonoBehaviour
     private Transform rightShutter;
     private GameObject plantedBase;
     private GameObject legs;
+    private Collider2D skirtHitbox;
     public Transform Cannon { get; private set; }
     public Transform Launcher { get; private set; }
     public Transform Muzzle { get; private set; }
@@ -82,6 +83,46 @@ public sealed class TurretBossVisualRig : MonoBehaviour
     public Sprite BossPortrait => parts != null && parts.Length > 0 ? parts[0] : null;
     public Transform FloorMuzzle { get; private set; }
     public Vector2 BodyCenter => body != null ? (Vector2)body.position : (Vector2)transform.position;
+
+    internal bool AttachProjectileHitboxes(TurretBossController boss, int projectileMask)
+    {
+        if (body == null || turret == null || plantedBase == null) return false;
+        Transform chassis = body.Find("Chassis");
+        Transform dome = turret.Find("Purple dome and optic");
+        if (chassis == null || dome == null) return false;
+
+        gameObject.AddComponent<TurretBossProjectileHitbox>().Bind(boss);
+        AddProjectileShape(chassis.gameObject, projectileMask);
+        AddProjectileShape(dome.gameObject, projectileMask);
+        skirtHitbox = AddProjectileShape(plantedBase, projectileMask);
+        foreach (LegPose leg in legPoses)
+        {
+            AddProjectileShape(leg.Upper.gameObject, projectileMask);
+            AddProjectileShape(leg.Lower.gameObject, projectileMask);
+            Transform foot = leg.Ankle.Find("Foot");
+            if (foot != null) AddProjectileShape(foot.gameObject, projectileMask);
+        }
+        return true;
+    }
+
+    private static PolygonCollider2D AddProjectileShape(GameObject part, int projectileMask)
+    {
+        Sprite sprite = part.GetComponent<SpriteRenderer>().sprite;
+        var hitbox = part.AddComponent<PolygonCollider2D>();
+        hitbox.isTrigger = true;
+        hitbox.excludeLayers = ~projectileMask;
+        int pathCount = sprite.GetPhysicsShapeCount();
+        if (pathCount == 0) return hitbox;
+
+        var points = new System.Collections.Generic.List<Vector2>();
+        hitbox.pathCount = pathCount;
+        for (int i = 0; i < pathCount; i++)
+        {
+            sprite.GetPhysicsShape(i, points);
+            hitbox.SetPath(i, points);
+        }
+        return hitbox;
+    }
 
     public Vector2 LeadingFootPosition(float direction)
     {
@@ -626,6 +667,7 @@ public sealed class TurretBossVisualRig : MonoBehaviour
         if (plantedBase == null || legs == null) { return; }
         legs.SetActive(deployment > 0f);
         plantedBase.SetActive(baseParked || deployment < 1f);
+        if (skirtHitbox != null) skirtHitbox.enabled = !baseParked;
         // Keep the solid docking skirt on the floor. Nothing shrinks or dissolves.
         plantedBase.transform.position = baseParked ? baseWorldPosition : transform.position;
         // Keep the docking socket low enough to clear the bare reactor in the planted pose.

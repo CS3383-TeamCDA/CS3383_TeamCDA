@@ -41,10 +41,12 @@ public class PlayerControllerTL6 : MonoBehaviour, IPlayerControllerTL6
     // Give our states access to the player's components/settings.
     public Rigidbody2D Rb => _rb;
     public IPlayerMovementInput Input;
-    public float XAcceleration => _xAcceleration;
-    public float XDeceleration => _xDeceleration;
-    public float JumpSpeed => _jumpSpeed;
-    public float DashSpeed => _dashSpeed;
+    public float MovementScale { get; private set; } = 1f;
+    public float XAcceleration => _xAcceleration * MovementScale;
+    public float XDeceleration => _xDeceleration * MovementScale;
+    public float JumpHeightTuning { get; set; } = 1f;
+    public float JumpSpeed => _jumpSpeed * MovementScale * Mathf.Sqrt(JumpHeightTuning);
+    public float DashSpeed => _dashSpeed * MovementScale;
     public float DashDuration => _dashDuration;
     public float FallGravityMultiplier => _fallGravityMultiplier;
     public float LowJumpGravityMultiplier => _lowJumpGravityMultiplier;
@@ -57,7 +59,7 @@ public class PlayerControllerTL6 : MonoBehaviour, IPlayerControllerTL6
             float permanentSpeed =
                 Mathf.Max(0f, _defaultMaxSpeedX + _permanentSpeedBonus);
 
-            return permanentSpeed * _temporarySpeedMultiplier;
+            return permanentSpeed * _temporarySpeedMultiplier * MovementScale;
         }
     }
 
@@ -66,7 +68,8 @@ public class PlayerControllerTL6 : MonoBehaviour, IPlayerControllerTL6
     public bool AirDashAvailable { get; private set; } = true;
     public bool IsDashing { get; private set; }
     public bool IsCrouching { get; private set; }
-    public float BaseGravityScale { get; private set; }
+    private float _baseGravityScale;
+    public float BaseGravityScale => _baseGravityScale * MovementScale;
 
     private PlayerStateManager _stateManager;
 
@@ -80,7 +83,7 @@ public class PlayerControllerTL6 : MonoBehaviour, IPlayerControllerTL6
 
         _stateManager = new PlayerStateManager(this);
         Input = GetComponent<IPlayerMovementInput>();
-        BaseGravityScale = Rb.gravityScale;
+        _baseGravityScale = Rb.gravityScale;
 
         _standingColliderSize = _collider.size;
         _standingColliderOffset = _collider.offset;
@@ -99,6 +102,13 @@ public class PlayerControllerTL6 : MonoBehaviour, IPlayerControllerTL6
     void FixedUpdate()
     {
         _stateManager.FixedUpdate();
+    }
+
+    public void SetMovementScale(float scale)
+    {
+        float nextScale = Mathf.Max(0.01f, scale);
+        Rb.gravityScale *= nextScale / MovementScale;
+        MovementScale = nextScale;
     }
 
     //RUNNING
@@ -121,13 +131,14 @@ public class PlayerControllerTL6 : MonoBehaviour, IPlayerControllerTL6
     public bool IsGrounded()
     {
         Bounds b = _collider.bounds;
+        float groundCheckDistance = _groundCheckDistance * MovementScale;
         Vector2 center = new Vector2(
             b.center.x,
-            b.min.y - _groundCheckDistance * 0.5f
+            b.min.y - groundCheckDistance * 0.5f
         );
         Vector2 size = new Vector2(
             b.size.x * 0.9f,
-            _groundCheckDistance
+            groundCheckDistance
         );
 
         return Physics2D.OverlapBox(

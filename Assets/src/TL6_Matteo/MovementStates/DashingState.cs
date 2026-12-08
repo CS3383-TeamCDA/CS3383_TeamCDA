@@ -6,7 +6,7 @@ public class DashingState : MovementState
 {
     private float _dashTimer;
     private float _dashDirection;
-    private float _originalGravityScale;
+    private float _originalUnscaledGravity;
 
     public override void EnterState(
         StateLogic.StateManager stateManager)
@@ -21,7 +21,7 @@ public class DashingState : MovementState
         _dashTimer = 0f;
 
         // Save gravity so we can restore it afterward.
-        _originalGravityScale = rb.gravityScale;
+        _originalUnscaledGravity = rb.gravityScale / player.MovementScale;
 
         // Choose a direction based on player input.
         _dashDirection = player.FacingDirection;
@@ -84,7 +84,7 @@ public class DashingState : MovementState
             (PlayerStateManager)stateManager;
 
         // Restore the player's original gravity.
-        manager.Player.Rb.gravityScale = _originalGravityScale;
+        manager.Player.Rb.gravityScale = _originalUnscaledGravity * manager.Player.MovementScale;
         manager.Player.SetDashing(false);
     }
 }

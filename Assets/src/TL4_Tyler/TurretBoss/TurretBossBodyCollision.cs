@@ -12,15 +12,27 @@ public sealed class TurretBossBodyCollision : MonoBehaviour
     private PhysicsMaterial2D material;
     private float floorY;
     private Vector2? plantedSize;
-    private Vector2 CurrentSize => !boss.IsMobilePhase && plantedSize.HasValue ? plantedSize.Value : worldSize;
+    private float? chargeHeight;
+    private Vector2 CurrentSize
+    {
+        get
+        {
+            if (chargeHeight.HasValue && (boss.State == TurretBossAttackState.ShortCharge ||
+                boss.State == TurretBossAttackState.LongCharge))
+                return new Vector2(worldSize.x, chargeHeight.Value);
+
+            return !boss.IsMobilePhase && plantedSize.HasValue ? plantedSize.Value : worldSize;
+        }
+    }
     public BoxCollider2D Shape => shape;
 
-    public void Initialize(TurretBossController controller, PlayerHealth target, float groundY, Vector2? plantedFootprint = null)
+    public void Initialize(TurretBossController controller, PlayerHealth target, float groundY, Vector2? plantedFootprint = null, float? chargeClearanceHeight = null)
     {
         boss = controller;
         player = target;
         floorY = groundY;
         plantedSize = plantedFootprint;
+        chargeHeight = chargeClearanceHeight;
         shape = GetComponent<BoxCollider2D>();
         if (shape == null) { shape = gameObject.AddComponent<BoxCollider2D>(); }
         body = GetComponent<Rigidbody2D>();

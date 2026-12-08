@@ -65,6 +65,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
     [SerializeField] private Vector2 chargeBodyOffset = new Vector2(1.15f, -0.64f);
     [SerializeField] private Vector2 chargeBoxSize = new Vector2(2.25f, 0.6875f);
     [SerializeField, Min(0f)] private float chargeGroundInset = 0.04f;
+    internal float ChargeClearanceHeight => chargeBoxSize.y - chargeGroundInset;
     private BoxCollider2D chargeBox;
     private int chargeDamage;
     private SpriteRenderer dashWake;
