@@ -45,7 +45,7 @@ namespace EscapeThe90s.WorldGen.Tests
         { return RunSpeeds(true); }
 
         [Test]
-        public void StreamOnce_RebasedDifficulty_AppliesChunkTierToSpawnedEnemy()
+        public void StreamOnce_RebasedDifficulty_AppliesStrengthTierToSpawnedEnemy()
         {
             _root = new GameObject("Coordinate enemy difficulty regression");
             var target = new GameObject("Target");
@@ -79,7 +79,7 @@ namespace EscapeThe90s.WorldGen.Tests
             {
                 for (int i = 0; i < 16 && observed == null; i++) streamer.StreamOnce();
                 Assert.IsTrue(observed != null, "Expected seed 431 to spawn a ground enemy in chunk (-2, 0).");
-                Assert.AreEqual(4, observed.Level);
+                Assert.AreEqual(3, observed.Level);
                 Assert.AreEqual(8, spawner.SpawnLevel);
             }
             finally

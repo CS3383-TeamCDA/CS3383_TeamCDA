@@ -118,7 +118,12 @@ namespace EscapeThe90s.WorldGen
 
         void LoadVisibleChunk(WorldChunkCoord coordinate, float originX)
         {
-            WorldChunkData data = _profile.GenerateChunk(coordinate);
+            float distance = Mathf.Max(0f, coordinate.MinCellX - originX);
+            float difficulty = _progress.GetDifficultyAt(distance);
+            int difficultyTier = DifficultyProgression.TierAtDifficulty(difficulty);
+            WorldChunkData data = _profile is SideScrollerWorldProfile sideScroller
+                ? sideScroller.GenerateChunk(coordinate, difficultyTier)
+                : _profile.GenerateChunk(coordinate);
             CoordinateChunkView view = _pool.Rent(ChunkKind.Ground);
             view.Populate(data, _profile, _art);
             _loaded.Add(coordinate, view);
@@ -127,11 +132,9 @@ namespace EscapeThe90s.WorldGen
             float minY = coordinate.MinCellY - 0.5f;
             var bounds = new ChunkBounds(minX, minY,
                 minX + WorldChunkCoord.Size, minY + WorldChunkCoord.Size);
-            float distance = Mathf.Max(0f, coordinate.MinCellX - originX);
-            float difficulty = _progress.GetDifficultyAt(distance);
             var id = ChunkId.ForWorldCoordinate(coordinate.X, coordinate.Y);
             var info = new ChunkSpawnedInfo(id, bounds, difficulty,
-                DifficultyProgression.TierAtDifficulty(difficulty), data.Biome,
+                difficultyTier, data.Biome,
                 data.TerrainKind, data.SpawnLocations);
             if (MeasureCallbacks) _callbackAllocations.Begin();
             long ticks = MeasureCallbacks ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;

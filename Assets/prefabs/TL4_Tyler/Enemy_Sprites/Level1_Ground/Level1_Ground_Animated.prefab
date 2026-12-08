@@ -144,7 +144,7 @@ MonoBehaviour:
   coinsPerLevel: 2
   meleeDamagePerLevel: 2
   rangedDamagePerLevel: 2
-  speed: 2
+  speed: 3
   awareness: 0
   awarenessUpgradeInterval: 6
   awarenessUpgradeChance: 0.5
@@ -156,7 +156,7 @@ MonoBehaviour:
   facingRight: 1
   target: {fileID: 0}
   stoppingDistance: 1
-  acceleration: 20
+  acceleration: 30
   jumpSpeed: 9
   groundLayers:
     serializedVersion: 2

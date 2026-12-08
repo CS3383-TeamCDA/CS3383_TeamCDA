@@ -14,4 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: EscapeThe90s.WorldGen.Unity::EscapeThe90s.WorldGen.WorldGenSettings
   seed: 12345
   biomes: []
+  _distancePerDifficulty: 50
   _music: {fileID: 11400000, guid: f9bf2b3b78104fddb6d46e723c64c1b1, type: 2}

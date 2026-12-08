@@ -51,6 +51,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
         : floorMuzzle != null ? (Vector2)floorMuzzle.position - Vector2.up * FloorY
         : new Vector2(bossOrigin.x + aimDirection * 1.5f, 0.25f);
     private Transform beamMuzzle;
+    internal float BeamHeightMultiplier { get; set; } = 1f;
     public void BindBeamMuzzle(Transform muzzle) { beamMuzzle = muzzle; }
     public void ShowLauncherModule(bool value)
     {
@@ -452,10 +453,12 @@ public sealed class TurretBossAttackField : MonoBehaviour
         }
         bool charging = state == TurretBossAttackState.BeamCharge;
         bool firing = state == TurretBossAttackState.BeamFire;
-        float muzzleX = beamMuzzle != null ? beamMuzzle.position.x : bossOrigin.x + aimDirection;
+        Vector2 muzzle = beamMuzzle != null
+            ? (Vector2)beamMuzzle.position - Vector2.up * FloorY
+            : new Vector2(bossOrigin.x + aimDirection, (BeamBottom + BeamTop) * 0.5f);
         float beamEnd = aimDirection < 0f ? -10f : 10f;
-        Vector2 beamCenter = new Vector2((muzzleX + beamEnd) * 0.5f, (BeamBottom + BeamTop) * 0.5f);
-        Vector2 beamSize = new Vector2(Mathf.Abs(beamEnd - muzzleX), BeamTop - BeamBottom);
+        Vector2 beamCenter = new Vector2((muzzle.x + beamEnd) * 0.5f, muzzle.y);
+        Vector2 beamSize = new Vector2(Mathf.Abs(beamEnd - muzzle.x), (BeamTop - BeamBottom) * BeamHeightMultiplier);
         // The beam is one continuous strip. Moving energy is shaded along its length,
         // rather than repeating complete projectile silhouettes with gaps between them.
         beam.sprite = square;

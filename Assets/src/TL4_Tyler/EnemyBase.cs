@@ -82,9 +82,10 @@ public abstract class EnemyBase : MonoBehaviour, IEnemyDamageable, IDependent<IP
     public bool IsDefeated => defeated;
     public EnemyAggroRange AggroRange => currentAggroRange;
     public EnemyAwareness Awareness => awareness;
-    public float CloseAggroRadius => Mathf.Max(0, closeAggroRadius);
-    public float MediumAggroRadius => Mathf.Max(CloseAggroRadius, mediumAggroRadius);
-    public float FarAggroRadius => Mathf.Max(MediumAggroRadius, farAggroRadius);
+    private const float AwarenessRangeMultiplier = 1.5f;
+    public float CloseAggroRadius => Mathf.Max(0f, closeAggroRadius) * AwarenessRangeMultiplier;
+    public float MediumAggroRadius => Mathf.Max(CloseAggroRadius, mediumAggroRadius * AwarenessRangeMultiplier);
+    public float FarAggroRadius => Mathf.Max(MediumAggroRadius, farAggroRadius * AwarenessRangeMultiplier);
     public float ActiveAggroRadius
     {
         get

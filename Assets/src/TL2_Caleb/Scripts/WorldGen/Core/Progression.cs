@@ -35,6 +35,11 @@ namespace EscapeThe90s.WorldGen
             _anchorDifficulty = ClampDifficulty(difficulty, _maxDifficulty);
         }
 
+        public static int EnemyDensityStep(int difficultyTier) => Math.Max(0, difficultyTier) / 3;
+
+        public static int EnemyStrengthTier(int difficultyTier) =>
+            Math.Max(0, difficultyTier) - EnemyDensityStep(difficultyTier);
+
         public static int TierAtDifficulty(float difficulty)
         {
             float safe = ClampDifficulty(difficulty, DefaultMaxDifficulty);

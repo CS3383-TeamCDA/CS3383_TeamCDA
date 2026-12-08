@@ -10,9 +10,13 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
     private const float FloorY = 256f;
     private const float BossStartX = 6.5f;
     private const float BossVisualScale = 0.65f;
-    private const float ArenaPlayerScale = 0.5f;
+    private const float ArenaPlayerScale = 0.66f;
+    private const float ArenaCameraHeight = 2.9f;
+    private const float ArenaCameraHalfWidth = 11f;
+    private const float ArenaBeamHeightMultiplier = 1.2f;
     private const float ArenaJumpHeightMultiplier = 1.6f;
-    private const float WipeSeconds = 0.26f;
+    private const float WipeSeconds = 0.52f;
+    private const float VictoryHoldSeconds = 3f;
     private const string MenuMusicPath = "Audio/MenuMusic";
     private static readonly Vector2 PlantedBodySize = new Vector2(2.8f, 2.5f);
 
@@ -103,7 +107,7 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
 
         arena = new GameObject("Siege Core Arena");
         arena.transform.SetParent(transform, false);
-        AddBoundary("Arena floor", new Vector2(0f, -.5f), new Vector2(22f, 1f), new Color(.2f, .16f, .35f));
+        AddBoundary("Arena floor", new Vector2(0f, -1.5f), new Vector2(22f, 3f), new Color(.2f, .16f, .35f));
         AddBoundary("Left wall", new Vector2(-10.5f, 6f), new Vector2(.5f, 12f), new Color(.1f, .1f, .2f));
         AddBoundary("Right wall", new Vector2(10.5f, 6f), new Vector2(.5f, 12f), new Color(.1f, .1f, .2f));
 
@@ -116,12 +120,11 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
             playerMovement.SetMovementScale(returnMovementScale * ArenaPlayerScale);
         }
         MovePlayer(new Vector3(-5f, FloorY + .5f, returnPosition.z));
-        arenaCamera.transform.position = new Vector3(0f, FloorY + 2.5f, cameraPosition.z);
-        arenaCamera.orthographicSize = Mathf.Max(6.5f, 11f / arenaCamera.aspect);
 
         var field = arena.AddComponent<TurretBossAttackField>();
         field.Initialize(player, square, FloorY);
         field.ConfigureVfx(attackVfx);
+        field.BeamHeightMultiplier = ArenaBeamHeightMultiplier;
         boss = Instantiate(bossPrefab, new Vector3(BossStartX, FloorY + .1f, 0f), Quaternion.identity, arena.transform);
         boss.Begin(player.transform, field, request.Level, request.Seed);
         var bodyCollision = boss.gameObject.AddComponent<TurretBossBodyCollision>();
@@ -142,6 +145,7 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
             hud.Bind(boss, null);
         }
 
+        FrameArena();
         boss.Defeated += HandleDefeat;
         player.OnPlayerDied += Cancel;
         AudioClip menuMusic = Resources.Load<AudioClip>(MenuMusicPath);
@@ -177,6 +181,12 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
         playerBody.transform.position = position;
     }
 
+    private void FrameArena()
+    {
+        arenaCamera.orthographicSize = Mathf.Max(5.2f, ArenaCameraHalfWidth / arenaCamera.aspect);
+        arenaCamera.transform.position = new Vector3(0f, FloorY + ArenaCameraHeight, cameraPosition.z);
+    }
+
     private void HandleDefeat(EnemyBase enemy) { pendingVictory = true; }
 
     private void LateUpdate()
@@ -195,6 +205,9 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
 
     private IEnumerator ExitWithWipe(BossEncounterOutcome outcome)
     {
+        if (outcome == BossEncounterOutcome.Defeated)
+            yield return new WaitForSeconds(VictoryHoldSeconds);
+
         yield return Wipe(closing: true);
         End(outcome);
         yield return Wipe(closing: false);

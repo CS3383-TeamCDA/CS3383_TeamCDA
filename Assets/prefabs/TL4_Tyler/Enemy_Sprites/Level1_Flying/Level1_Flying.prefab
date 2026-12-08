@@ -175,7 +175,7 @@ MonoBehaviour:
   coinsPerLevel: 2
   meleeDamagePerLevel: 2
   rangedDamagePerLevel: 2
-  speed: 2.5
+  speed: 7.5
   awareness: 0
   awarenessUpgradeInterval: 6
   awarenessUpgradeChance: 0.5
@@ -190,7 +190,7 @@ MonoBehaviour:
   minimumRepositionDistance: 1
   repickAfterSeconds: 5
   stoppingDistance: 0.35
-  acceleration: 8
+  acceleration: 24
   terrainLayers:
     serializedVersion: 2
     m_Bits: 8

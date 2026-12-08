@@ -145,6 +145,7 @@ MonoBehaviour:
   meleeDamagePerLevel: 2
   rangedDamagePerLevel: 2
   speed: 6.75
+  pounceSpeed: 15
   awareness: 0
   awarenessUpgradeInterval: 6
   awarenessUpgradeChance: 0.5
@@ -156,7 +157,7 @@ MonoBehaviour:
   facingRight: 1
   target: {fileID: 0}
   stoppingDistance: 1
-  acceleration: 20
+  acceleration: 30
   jumpSpeed: 9
   groundLayers:
     serializedVersion: 2

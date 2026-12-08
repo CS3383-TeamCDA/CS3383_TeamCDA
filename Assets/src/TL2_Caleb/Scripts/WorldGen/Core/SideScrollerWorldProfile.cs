@@ -53,19 +53,22 @@ namespace EscapeThe90s.WorldGen
 
         public int GetBiome(int chunkX) => _biomeField.GetBiome(chunkX);
 
-        public WorldChunkData GenerateChunk(WorldChunkCoord coordinate)
+        public WorldChunkData GenerateChunk(WorldChunkCoord coordinate) =>
+            GenerateChunk(coordinate, DifficultyProgression.TierAtDifficulty(DifficultyAt(coordinate)));
+
+        public WorldChunkData GenerateChunk(WorldChunkCoord coordinate, int difficultyTier)
         {
             WorldChunkKind kind = _terrainStamps.GetChunkKind(coordinate);
             int biome = _biomeField.GetBiome(coordinate.X);
             ulong hash = WorldHash.Combine(_terrainStamps.ContentHash(_seed, coordinate), biome);
             IGenerationStrategy strategy = kind == WorldChunkKind.Surface ? SurfaceStrategy : FillStrategy;
-            return strategy.Generate(this, coordinate, kind, biome, hash);
+            return strategy.Generate(this, coordinate, kind, biome, hash, difficultyTier);
         }
 
         private interface IGenerationStrategy
         {
             WorldChunkData Generate(SideScrollerWorldProfile profile, WorldChunkCoord coordinate,
-                WorldChunkKind kind, int biome, ulong hash);
+                WorldChunkKind kind, int biome, ulong hash, int difficultyTier);
         }
 
         private static readonly IGenerationStrategy SurfaceStrategy = new SurfaceChunkGenerationStrategy();
@@ -74,7 +77,7 @@ namespace EscapeThe90s.WorldGen
         private sealed class SurfaceChunkGenerationStrategy : IGenerationStrategy
         {
             public WorldChunkData Generate(SideScrollerWorldProfile profile, WorldChunkCoord coordinate,
-                WorldChunkKind kind, int biome, ulong hash)
+                WorldChunkKind kind, int biome, ulong hash, int difficultyTier)
             {
                 var groundEnds = new byte[WorldChunkCoord.Size];
                 for (int localX = 0; localX < groundEnds.Length; localX++)
@@ -86,7 +89,7 @@ namespace EscapeThe90s.WorldGen
                         groundEnds[localX] = surface >= coordinate.MaxCellY
                             ? (byte)WorldChunkCoord.Size : (byte)(surface - coordinate.MinCellY + 1);
                 }
-                var spawns = profile.CreateSpawnLocations(coordinate, hash);
+                var spawns = profile.CreateSpawnLocations(coordinate, hash, difficultyTier);
                 return profile.CreateSnapshot(coordinate, kind, biome, hash, groundEnds, spawns);
             }
         }
@@ -94,7 +97,7 @@ namespace EscapeThe90s.WorldGen
         private sealed class UniformChunkGenerationStrategy : IGenerationStrategy
         {
             public WorldChunkData Generate(SideScrollerWorldProfile profile, WorldChunkCoord coordinate,
-                WorldChunkKind kind, int biome, ulong hash)
+                WorldChunkKind kind, int biome, ulong hash, int difficultyTier)
             {
                 var groundEnds = new byte[WorldChunkCoord.Size];
                 if (kind == WorldChunkKind.Solid)
@@ -106,8 +109,7 @@ namespace EscapeThe90s.WorldGen
         private WorldChunkData CreateSnapshot(WorldChunkCoord coordinate, WorldChunkKind kind, int biome,
             ulong hash, byte[] groundEnds, SpawnLocation[] spawns)
         {
-            float distance = coordinate.MinCellX - _surfaceBaseline;
-            float difficulty = distance <= 0f ? 0f : distance / _distancePerDifficulty;
+            float difficulty = DifficultyAt(coordinate);
             hash = WorldHash.Combine(hash, (int)kind);
             foreach (SpawnLocation spawn in spawns)
             {
@@ -135,12 +137,20 @@ namespace EscapeThe90s.WorldGen
         { return CoordinateBuildingPlacement.FitsBiome(_biomeField, biome, minimumWorldX, maximumWorldX); }
         public WorldChunkKind GetChunkKind(WorldChunkCoord coordinate) { return _terrainStamps.GetChunkKind(coordinate); }
 
-        SpawnLocation[] CreateSpawnLocations(WorldChunkCoord coordinate, ulong hash)
+        private float DifficultyAt(WorldChunkCoord coordinate) =>
+            Math.Max(0f, (float)coordinate.MinCellX - _surfaceBaseline) / _distancePerDifficulty;
+
+        SpawnLocation[] CreateSpawnLocations(WorldChunkCoord coordinate, ulong hash, int difficultyTier)
         {
             if (!TryChooseSurfaceCell(coordinate, hash, out int surfaceCellX)) return Array.Empty<SpawnLocation>();
             int enemyPhase = (int)(_seed % 3UL);
             float normalizedX = (coordinate.LocalIndexX(surfaceCellX) + 0.5f) / WorldChunkCoord.Size;
-            bool hasEnemy = PositiveMod(coordinate.X + enemyPhase, 3) == 0;
+            int enemySlot = PositiveMod(coordinate.X + enemyPhase, 6);
+            int densityStep = DifficultyProgression.EnemyDensityStep(difficultyTier);
+            // Keep the original two slots in each six-chunk group and fill more as density rises.
+            bool hasEnemy = enemySlot % 3 == 0 ||
+                (densityStep >= 1 && enemySlot == 5) ||
+                (densityStep >= 2 && enemySlot == 2) || densityStep >= 3;
             bool hasPowerUp = (hash >> 16) % 7UL == 0UL;
             int buildingCenterX = coordinate.MinCellX + WorldChunkCoord.Size / 2;
             bool hasBuilding = _terrainStamps.IsCityBlockCenter(buildingCenterX);
@@ -151,7 +161,7 @@ namespace EscapeThe90s.WorldGen
             if (hasEnemy)
             {
                 int enemyIndex = PositiveMod(
-                    WorldChunkCoord.FloorDiv(coordinate.X + enemyPhase, 3), EnemyRotation.Length);
+                    WorldChunkCoord.FloorDiv(coordinate.X + enemyPhase, 3) + enemySlot % 3, EnemyRotation.Length);
                 spawns[index++] = new SpawnLocation(
                     SpawnLocationKind.Enemy, normalizedX, 0, (int)EnemyRotation[enemyIndex], -1);
             }

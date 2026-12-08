@@ -143,5 +143,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TL4Assembly::GroundEnemy
   hp: 100
-  speed: 2
+  speed: 3
   aggroRadius: 6

@@ -32,6 +32,7 @@ namespace EscapeThe90s.WorldGen.Integration
             if (info.SpawnLocations.Count == 0) return;
             List<GameObject> instances = _instanceLists.Count == 0 ? new List<GameObject>(3) : _instanceLists.Pop();
             _ownedObjects.Add(info.Id, instances);
+            int enemyStrengthTier = DifficultyProgression.EnemyStrengthTier(info.Tier);
             for (int i = 0; i < info.SpawnLocations.Count; i++)
             {
                 SpawnLocation spawn = info.SpawnLocations[i];
@@ -48,7 +49,7 @@ namespace EscapeThe90s.WorldGen.Integration
                     if (spawn.ContentKindIndex == (int)EnemyType.Flying) y += 3f;
                 }
                 if (spawn.Kind == SpawnLocationKind.PowerUp) y += 0.9f;
-                GameObject instance = _spawner.Spawn(spawn, new Vector3(x, y, 0f), info.Biome, info.Tier);
+                GameObject instance = _spawner.Spawn(spawn, new Vector3(x, y, 0f), info.Biome, enemyStrengthTier);
                 if (instance != null) instances.Add(instance);
             }
         }
