@@ -102,6 +102,8 @@ public sealed class TurretBossSandbox : MonoBehaviour
             cameraObject.tag = "MainCamera";
             camera = cameraObject.AddComponent<Camera>();
         }
+        if (UnityEngine.Object.FindAnyObjectByType<AudioListener>() == null)
+            camera.gameObject.AddComponent<AudioListener>();
         camera.transform.position = new Vector3(0f, 3.5f, -10f);
         camera.orthographic = true;
         camera.orthographicSize = 6.5f;

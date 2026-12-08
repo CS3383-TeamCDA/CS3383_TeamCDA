@@ -98,6 +98,7 @@ public class GrenadeBerserkerEnemy : GroundEnemy
         renderer.color = new Color(1, .5f, .1f);
         renderer.sortingOrder = 20;
         visual.transform.localScale = Vector3.one * .18f;
+        TL4Sound.Play(this, TL4Sound.Cue.Launch, grenade.transform.position, .34f);
         grenade.AddComponent<BerserkerGrenade>().Launch(AggroTarget.position,
             grenadeFlightTime, grenadeRadius, RangedDamage, attackVfx);
     }
@@ -105,6 +106,7 @@ public class GrenadeBerserkerEnemy : GroundEnemy
     {
         if (HasExploded) return;
         HasExploded = true; // Set before damage callbacks to prevent reentrant blasts.
+        TL4Sound.Play(this, TL4Sound.Cue.Explosion, transform.position + Vector3.up * .5f, .49f);
         EnemyBlast.Detonate(transform.position + Vector3.up * .5f, deathBlastRadius,
             Mathf.Max(MeleeDamage, RangedDamage) * 2, true, this, attackVfx, contactDetonation);
     }

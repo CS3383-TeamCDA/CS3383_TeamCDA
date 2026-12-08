@@ -227,6 +227,20 @@ public sealed class TurretBossAttackField : MonoBehaviour
             aftermath.Add(effect);
         }
         state = next;
+        switch (next)
+        {
+            case TurretBossAttackState.BeamCharge:
+                TL4Sound.Play(this, TL4Sound.Cue.BeamCharge, bossOrigin, .44f);
+                break;
+            case TurretBossAttackState.BeamFire:
+                TL4Sound.Play(this, TL4Sound.Cue.Beam, bossOrigin, .55f);
+                break;
+            case TurretBossAttackState.ShortCharge:
+            case TurretBossAttackState.LongCharge:
+            case TurretBossAttackState.Stomping:
+                TL4Sound.Play(this, TL4Sound.Cue.Charge, bossOrigin, .48f);
+                break;
+        }
         if (next == TurretBossAttackState.ShortCharge || next == TurretBossAttackState.LongCharge) { dashDirection = aimDirection; }
         elapsed = 0f;
         damage = attackDamage;
@@ -238,9 +252,13 @@ public sealed class TurretBossAttackField : MonoBehaviour
         if (next == TurretBossAttackState.GrenadeFlight || next == TurretBossAttackState.MissileLaunch)
         {
             payloadLaunchOrigin = bossOrigin + new Vector2(0.5f, 2.2f);
+            TL4Sound.Play(this, TL4Sound.Cue.Launch, payloadLaunchOrigin, .42f);
         }
         missileLocked = next == TurretBossAttackState.MissileDescent || next == TurretBossAttackState.MissileBlast;
-        if ((next == TurretBossAttackState.GrenadeBlast || next == TurretBossAttackState.MissileBlast) &&
+        bool payloadImpact = next == TurretBossAttackState.GrenadeBlast || next == TurretBossAttackState.MissileBlast;
+        if (payloadImpact)
+            TL4Sound.Play(this, TL4Sound.Cue.Explosion, new Vector2(landingX, 0f), .54f);
+        if (payloadImpact &&
             vfx != null && vfx.explosions != null && vfx.explosions.Length > 0)
         {
             bool rocket = next == TurretBossAttackState.MissileBlast;
@@ -262,6 +280,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
     {
         SpriteRenderer visual = Visual("Floor bolt", Color.magenta);
         Vector2 origin = FloorOrigin;
+        TL4Sound.Play(this, TL4Sound.Cue.Fire, origin, .45f);
         FloorShot shot = new FloorShot { X = origin.x, Y = origin.y, Direction = aimDirection, Damage = attackDamage, Visual = visual };
         shots.Add(shot);
         Skin(visual, vfx != null ? vfx.beam : null, 0f, true);

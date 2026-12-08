@@ -15,6 +15,9 @@ namespace EscapeThe90s.WorldGen.Demo
                 camera = cameraObject.AddComponent<Camera>();
             }
 
+            if (Object.FindAnyObjectByType<AudioListener>() == null)
+                camera.gameObject.AddComponent<AudioListener>();
+
             camera.orthographic = true;
             camera.orthographicSize = StreetView.DefaultOrthographicSize;
             camera.clearFlags = CameraClearFlags.SolidColor;

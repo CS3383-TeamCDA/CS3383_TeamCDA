@@ -224,15 +224,21 @@ public abstract class EnemyBase : MonoBehaviour, IEnemyDamageable, IDependent<IP
     {
         EnsureInitialized();
         if (defeated) return true;
+        int previousHealth = hp;
         hp = Mathf.Max(0, hp - Mathf.Max(0, amount));
         if (hp == 0)
         {
             defeated = true;
+            TL4Sound.Play(this, TL4Sound.Cue.Defeat, transform.position, .32f);
             ConfigureCorpseCollision();
             TryDropPowerUp();
             Defeated?.Invoke(this);
             if (Type != EnemyType.Turret)
                 transform.position += Vector3.down * CorpseGroundInset;
+        }
+        else if (hp < previousHealth)
+        {
+            TL4Sound.Play(this, TL4Sound.Cue.Impact, transform.position, .24f);
         }
         return defeated;
     }

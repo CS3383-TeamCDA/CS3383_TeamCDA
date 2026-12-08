@@ -133,6 +133,7 @@ public class EnemyAttackAnimations : MonoBehaviour
         if (Physics2D.Linecast(transform.position, meleeTarget.position, meleeBlockingLayers).collider != null)
             return false;
 
+        TL4Sound.Play(this, TL4Sound.Cue.Impact, health.transform.position, .34f);
         health.TakeDamage(meleeDamage);
         return true;
     }

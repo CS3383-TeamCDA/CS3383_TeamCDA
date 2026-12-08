@@ -35,6 +35,7 @@ public class BerserkerGrenade : MonoBehaviour
         Draw();
         if (fuse > 0 || exploded) return;
         exploded = true;
+        TL4Sound.Play(this, TL4Sound.Cue.Explosion, transform.position, .49f);
         EnemyBlast.Detonate(transform.position, radius, damage, vfx: vfx);
         Destroy(gameObject);
     }

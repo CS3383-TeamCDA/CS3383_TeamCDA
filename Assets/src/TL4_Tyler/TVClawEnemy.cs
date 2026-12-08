@@ -202,6 +202,7 @@ public class TVClawEnemy : GroundEnemy
         var health = AggroTarget.GetComponentInParent<PlayerHealth>();
         if (health == null || !health.isActiveAndEnabled || health.CurrentHealth <= 0) return;
         hit = true;
+        TL4Sound.Play(this, TL4Sound.Cue.Impact, origin, .36f);
         health.TakeDamage(damage);
         var body = health.GetComponent<Rigidbody2D>();
         if (body != null && body.simulated && body.bodyType == RigidbodyType2D.Dynamic)

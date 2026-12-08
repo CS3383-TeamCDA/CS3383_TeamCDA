@@ -48,6 +48,7 @@ public class EnemyRangedAttack : MonoBehaviour
         projectile = Instantiate(projectilePrefab, origin, Quaternion.identity, transform.parent);
         projectile.Launch(enemy, direction, projectileSpeed, projectileLifetime);
         nextShotTime = Time.time + Mathf.Max(0.01f, shotInterval);
+        TL4Sound.Play(this, TL4Sound.Cue.Fire, origin, .33f);
         ShotFired?.Invoke(direction);
         return true;
     }
