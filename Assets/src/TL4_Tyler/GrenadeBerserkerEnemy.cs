@@ -90,6 +90,7 @@ public class GrenadeBerserkerEnemy : GroundEnemy
         var driver = GetComponent<EnemyAnimationDriver>();
         if (driver != null) driver.TriggerRanged();
         var grenade = new GameObject("Berserker grenade");
+        grenade.transform.SetParent(transform.parent);
         grenade.transform.position = transform.position + Vector3.up;
         var visual = new GameObject("Visual");
         visual.transform.SetParent(grenade.transform, false);

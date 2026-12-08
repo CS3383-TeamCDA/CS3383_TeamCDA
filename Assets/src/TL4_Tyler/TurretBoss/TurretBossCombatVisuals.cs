@@ -24,7 +24,7 @@ public sealed class TurretBossCombatVisuals : MonoBehaviour
         if (boss == null || rig == null || field == null) { return; }
         launcher = boss.Launcher;
         if (launcher == null) { return; }
-        rig.SetForm(false);
+        rig.SetForm(boss.IsMobilePhase);
         rig.SetExposed(boss.CoreExposed);
         rig.BodyHeightOffset = -0.15f; // Align barrel height with the existing crouchable beam.
         FollowController();

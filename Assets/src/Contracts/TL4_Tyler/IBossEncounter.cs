@@ -16,13 +16,15 @@ namespace EscapeThe90s.Contracts
         public WorldPosition2D Position { get; }
         public int Level { get; }
         public int Seed { get; }
+        public int EncounterNumber { get; }
 
-        public BossEncounterRequest(ulong encounterId, WorldPosition2D position, int level, int seed)
+        public BossEncounterRequest(ulong encounterId, WorldPosition2D position, int level, int seed, int encounterNumber = 1)
         {
             EncounterId = encounterId;
             Position = position;
             Level = level;
             Seed = seed;
+            EncounterNumber = Math.Max(1, encounterNumber);
         }
     }
 

@@ -30,10 +30,13 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     [SerializeField, Tooltip("Draw loaded chunk bounds and (X, Y) labels. Enable Game view Gizmos to see them there.")]
     private bool _showChunkDebug;
     [SerializeField] private MonoBehaviour bossEncounter;
-    private const ulong SiegeCoreId = 1UL;
+    [SerializeField, Range(0f, 1f)] private float siegeCoreChancePerRound = 0.5f;
+    private const int EnemyDifficultyStepsPerRound = 3;
     private IBossEncounter _bossEncounter;
     private IGameState _gameState;
-    private bool _siegeCoreDefeated;
+    private int _lastBossRoundRolled;
+    private int _siegeCoreVictories;
+    private ulong _pendingSiegeCoreId;
     private string _bossStatus;
 
     WorldNetwork _world;
@@ -115,23 +118,43 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     private void HandleBossRunReset(GameStateChange change)
     {
         if (!change.IsNewRun) return;
-        _siegeCoreDefeated = false;
+        ResetBossProgress();
+    }
+
+    private void ResetBossProgress()
+    {
+        _lastBossRoundRolled = 0;
+        _siegeCoreVictories = 0;
+        _pendingSiegeCoreId = 0;
         _bossStatus = null;
     }
 
-    private bool CanEnterSiegeCore => _bossEncounter != null && !_bossEncounter.IsActive &&
-        !_siegeCoreDefeated && _gameState != null && _gameState.CurrentStateType == GameStateType.Playing &&
-        _coordinateWorld != null && _coordinateWorld.Progress.GetCurrentDistance() >= 3 * WorldChunkCoord.Size &&
-        _playerCollider != null && _playerCollider.IsTouchingLayers(_groundMask);
-
-    private void TryEnterSiegeCore()
+    private void UpdateSiegeCoreTrigger()
     {
-        if (!CanEnterSiegeCore) return;
-        int level = Mathf.Max(1, Mathf.FloorToInt(_coordinateWorld.Progress.GetCurrentDifficulty()));
-        var position = new WorldPosition2D(_player.position.x, _player.position.y);
-        if (!_bossEncounter.TryStart(new BossEncounterRequest(SiegeCoreId, position, level,
-            unchecked((int)_coordinateWorld.RunSeed)))) return;
+        if (_bossEncounter == null || _gameState == null ||
+            _gameState.CurrentStateType != GameStateType.Playing) return;
 
+        var progress = _coordinateWorld.Progress;
+        int round = Mathf.FloorToInt(progress.GetCurrentDistance() /
+            (EnemyDifficultyStepsPerRound * (float)settings.DistancePerDifficulty));
+        while (_pendingSiegeCoreId == 0 && _lastBossRoundRolled < round)
+        {
+            ulong roundHash = WorldHash.Combine(unchecked((ulong)_coordinateWorld.RunSeed), ++_lastBossRoundRolled);
+            if ((roundHash >> 40) / 16777216.0 < siegeCoreChancePerRound)
+                _pendingSiegeCoreId = (ulong)_lastBossRoundRolled;
+        }
+        if (_pendingSiegeCoreId == 0 || _pendingSiegeCoreId > (ulong)round || _playerCollider == null ||
+            _safeColumn != Mathf.RoundToInt(_player.position.x) ||
+            !_playerCollider.IsTouchingLayers(_groundMask)) return;
+
+        int tier = DifficultyProgression.TierAtDifficulty(progress.GetCurrentDifficulty());
+        int level = DifficultyProgression.EnemyStrengthTier(tier) + 1;
+        int seed = unchecked((int)WorldHash.Combine((ulong)_coordinateWorld.RunSeed, _pendingSiegeCoreId));
+        var position = new WorldPosition2D(_player.position.x, _player.position.y);
+        if (!_bossEncounter.TryStart(new BossEncounterRequest(_pendingSiegeCoreId, position, level, seed,
+            _siegeCoreVictories + 1))) return;
+
+        _pendingSiegeCoreId = 0;
         _coordinateWorld.enabled = false;
         if (_cameraFollow != null) _cameraFollow.enabled = false;
         if (_musicPlayer != null) _musicPlayer.enabled = false;
@@ -144,7 +167,7 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
         if (_cameraFollow != null) _cameraFollow.enabled = true;
         if (_musicPlayer != null) _musicPlayer.enabled = true;
         if (result.Outcome != BossEncounterOutcome.Defeated) return;
-        _siegeCoreDefeated = true;
+        _siegeCoreVictories++;
         _bossStatus = $"Siege Core defeated. +{result.CoinReward} coins.";
     }
 
@@ -245,6 +268,7 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
             if (_bossEncounter != null && _bossEncounter.IsActive) return;
             _coordinateWorld.SetChunkDebugEnabled(_showChunkDebug);
             UpdatePitRecovery();
+            UpdateSiegeCoreTrigger();
             return;
         }
         if (_world == null || _currentStreet == null || _player == null) return;
@@ -309,6 +333,9 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
             return false;
         }
         bool seedChanged = checkpoint.Seed != _coordinateWorld.RunSeed;
+        if (seedChanged) ResetBossProgress();
+        _lastBossRoundRolled = Mathf.Max(_lastBossRoundRolled, Mathf.FloorToInt(checkpoint.Distance /
+            (EnemyDifficultyStepsPerRound * (float)settings.DistancePerDifficulty)));
         var position = new Vector2(checkpoint.X, checkpoint.Y);
         if (_playerBody != null) _playerBody.position = position;
         _player.position = new Vector3(position.x, position.y, _player.position.z);
@@ -554,7 +581,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
             if (GUILayout.Button("Save checkpoint")) SaveCheckpoint();
             if (GUILayout.Button("Load checkpoint")) LoadCheckpoint();
             GUILayout.EndHorizontal();
-            if (CanEnterSiegeCore && GUILayout.Button("Enter Siege Core Arena")) TryEnterSiegeCore();
             if (!string.IsNullOrEmpty(_bossStatus)) GUILayout.Label(_bossStatus);
             if (!string.IsNullOrEmpty(_checkpointStatus)) GUILayout.Label(_checkpointStatus);
             GUILayout.EndArea();

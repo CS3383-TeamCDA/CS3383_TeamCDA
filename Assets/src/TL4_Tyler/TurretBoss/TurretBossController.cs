@@ -24,6 +24,7 @@ public sealed class TurretBossController : EnemyBase
     private TurretBossLauncher launcher;
     public TurretBossLauncher Launcher => launcher;
     public event System.Action<int> DamageTaken;
+    public event System.Action CoreOpened;
     public const float LongChargeWarningSeconds = 0.7f;
     public const float LongChargeSeconds = 2.8f;
     [SerializeField, Min(0.1f)] private float chargeTriggerDistance = 3.5f;
@@ -74,7 +75,7 @@ public sealed class TurretBossController : EnemyBase
     public override EnemyMovementType MovementType => IsMobilePhase ? EnemyMovementType.Ground : EnemyMovementType.Static;
     public override bool CanStartAttack => false;
 
-    public void Begin(Transform player, TurretBossAttackField attackField, int level, int? seed = null)
+    public void Begin(Transform player, TurretBossAttackField attackField, int level, int? seed = null, bool startMobile = false)
     {
         SetAttackMode(EnemyAttackMode.Both);
         decisions = seed.HasValue ? new System.Random(seed.Value) : new System.Random();
@@ -91,7 +92,16 @@ public sealed class TurretBossController : EnemyBase
         launcher = launcherObject.AddComponent<TurretBossLauncher>();
         launcher.Initialize(field.CreateLauncherField(), target, seed);
         SetLevel(level);
-        ChangeState(TurretBossAttackState.FloorWarning);
+        if (startMobile)
+        {
+            PrepareMobilePhase();
+            MoveBody(transform.position + Vector3.up * .9f);
+            ChangeState(TurretBossAttackState.MobileAssess);
+        }
+        else
+        {
+            ChangeState(TurretBossAttackState.FloorWarning);
+        }
     }
 
     protected override void Update()
@@ -289,6 +299,7 @@ public sealed class TurretBossController : EnemyBase
         field.SetBossOrigin(new Vector2(transform.position.x, 0f), aim, chargeDestination);
         field.SetState(next, target != null ? target.position.x : 0f,
             next == TurretBossAttackState.Stomping ? MeleeDamage : RangedDamage);
+        if (next == TurretBossAttackState.Recovery) CoreOpened?.Invoke();
     }
 
     private TurretBossAttackState SelectOpening(bool allowReposition = true)
@@ -363,16 +374,19 @@ public sealed class TurretBossController : EnemyBase
         }
         else if (!IsMobilePhase && CurrentHealth <= MaxHealth * MobilePhaseThreshold)
         {
-            IsMobilePhase = true;
-            plantedY = transform.position.y;
-            if (bossBody != null)
-            {
-                bossBody.linearVelocity = Vector2.zero;
-                bossBody.bodyType = RigidbodyType2D.Kinematic;
-            }
+            PrepareMobilePhase();
             ChangeState(TurretBossAttackState.Transforming);
         }
         return died;
+    }
+
+    private void PrepareMobilePhase()
+    {
+        IsMobilePhase = true;
+        plantedY = transform.position.y;
+        if (bossBody == null) return;
+        bossBody.linearVelocity = Vector2.zero;
+        bossBody.bodyType = RigidbodyType2D.Kinematic;
     }
 
     private void MoveBody(Vector3 destination)

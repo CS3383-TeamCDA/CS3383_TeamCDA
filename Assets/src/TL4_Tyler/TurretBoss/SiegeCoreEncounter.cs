@@ -23,11 +23,16 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
     [SerializeField] private TurretBossController bossPrefab;
     [SerializeField] private TurretBossVisualRig visualPrefab;
     [SerializeField] private TurretBossVfxSet attackVfx;
+    [SerializeField] private GameObject[] reinforcementPrefabs;
 
     private IGameState gameState;
     private IMetaProgressionManager progression;
     private GameObject arena;
     private TurretBossController boss;
+    private Transform reinforcementRoot;
+    private System.Random reinforcementRandom;
+    private int reinforcementCount;
+    private int reinforcementLevel;
     private PlayerHealth player;
     private Rigidbody2D playerBody;
     private PlayerControllerTL6 playerMovement;
@@ -85,8 +90,9 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
     private IEnumerator EnterWithWipe(BossEncounterRequest request)
     {
         yield return Wipe(closing: true);
+        GameStateType state = gameState.CurrentStateType;
         if (player != null && !player.IsDead && playerBody != null && arenaCamera != null &&
-            gameState.CurrentStateType == GameStateType.Playing)
+            (state == GameStateType.Playing || state == GameStateType.Paused))
         {
             BuildArena(request);
         }
@@ -126,7 +132,16 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
         field.ConfigureVfx(attackVfx);
         field.BeamHeightMultiplier = ArenaBeamHeightMultiplier;
         boss = Instantiate(bossPrefab, new Vector3(BossStartX, FloorY + .1f, 0f), Quaternion.identity, arena.transform);
-        boss.Begin(player.transform, field, request.Level, request.Seed);
+        boss.Begin(player.transform, field, request.Level, request.Seed, startMobile: request.EncounterNumber > 1);
+        reinforcementCount = Mathf.Max(0, request.EncounterNumber - 2);
+        reinforcementLevel = request.Level;
+        if (reinforcementCount > 0 && reinforcementPrefabs != null && reinforcementPrefabs.Length > 0)
+        {
+            reinforcementRandom = new System.Random(request.Seed);
+            reinforcementRoot = new GameObject("Siege Core Reinforcements").transform;
+            reinforcementRoot.SetParent(arena.transform, false);
+            boss.CoreOpened += DropReinforcements;
+        }
         var bodyCollision = boss.gameObject.AddComponent<TurretBossBodyCollision>();
         bodyCollision.Initialize(boss, player, FloorY, PlantedBodySize, field.ChargeClearanceHeight);
         var hud = arena.AddComponent<TurretBossHUD>();
@@ -187,7 +202,36 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
         arenaCamera.transform.position = new Vector3(0f, FloorY + ArenaCameraHeight, cameraPosition.z);
     }
 
-    private void HandleDefeat(EnemyBase enemy) { pendingVictory = true; }
+    private void DropReinforcements()
+    {
+        for (int index = 0; index < reinforcementCount; index++)
+        {
+            GameObject prefab = reinforcementPrefabs[reinforcementRandom.Next(reinforcementPrefabs.Length)];
+            if (prefab == null) continue;
+
+            float x = Mathf.Lerp(-8f, 8f, (index + 0.5f) / reinforcementCount);
+            var drop = Instantiate(prefab, new Vector3(x, FloorY + 4.5f, 0f), Quaternion.identity, reinforcementRoot);
+            if (!drop.TryGetComponent(out EnemyBase enemy))
+            {
+                Destroy(drop);
+                continue;
+            }
+
+            enemy.SetLevel(reinforcementLevel);
+            switch (enemy)
+            {
+                case GroundEnemy ground: ground.SetTarget(player.transform); break;
+                case FlyingEnemy flying: flying.SetTarget(player.transform); break;
+                case TurretHazard turret: turret.SetTarget(player.transform); break;
+            }
+        }
+    }
+
+    private void HandleDefeat(EnemyBase enemy)
+    {
+        pendingVictory = true;
+        if (reinforcementRoot != null) reinforcementRoot.gameObject.SetActive(false);
+    }
 
     private void LateUpdate()
     {
@@ -269,7 +313,12 @@ public sealed class SiegeCoreEncounter : MonoBehaviour, IBossEncounter,
         if (arena == null) return;
         pendingVictory = false;
         if (player != null) player.OnPlayerDied -= Cancel;
-        if (boss != null) boss.Defeated -= HandleDefeat;
+        if (boss != null)
+        {
+            boss.Defeated -= HandleDefeat;
+            boss.CoreOpened -= DropReinforcements;
+        }
+        reinforcementRoot = null;
         int score = outcome == BossEncounterOutcome.Defeated && boss != null ? boss.ScoreValue : 0;
         int coins = outcome == BossEncounterOutcome.Defeated && boss != null ? boss.CoinReward : 0;
         arena.SetActive(false);
