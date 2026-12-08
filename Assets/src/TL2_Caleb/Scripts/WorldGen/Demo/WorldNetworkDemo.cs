@@ -37,7 +37,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     private int _lastBossRoundRolled;
     private int _siegeCoreVictories;
     private ulong _pendingSiegeCoreId;
-    private string _bossStatus;
 
     WorldNetwork _world;
     StreetView _streetView;
@@ -46,7 +45,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     IGameplaySessionState _sessionState;
     Collider2D _playerCollider;
     private readonly TL2StateOwner _stateOwner = new TL2StateOwner();
-    private string _checkpointStatus;
     int _safeColumn;
     int _groundMask;
     CameraFollow _cameraFollow;
@@ -126,7 +124,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
         _lastBossRoundRolled = 0;
         _siegeCoreVictories = 0;
         _pendingSiegeCoreId = 0;
-        _bossStatus = null;
     }
 
     private void UpdateSiegeCoreTrigger()
@@ -158,7 +155,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
         _coordinateWorld.enabled = false;
         if (_cameraFollow != null) _cameraFollow.enabled = false;
         if (_musicPlayer != null) _musicPlayer.enabled = false;
-        _bossStatus = null;
     }
 
     private void HandleBossEnded(BossEncounterResult result)
@@ -168,7 +164,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
         if (_musicPlayer != null) _musicPlayer.enabled = true;
         if (result.Outcome != BossEncounterOutcome.Defeated) return;
         _siegeCoreVictories++;
-        _bossStatus = $"Siege Core defeated. +{result.CoinReward} coins.";
     }
 
     void Start() { TryInitializeAfterGameStarts(); }
@@ -219,7 +214,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
             _cameraFollow = _cameraRig.Attach(_player, null);
             if (_streetView != null) _streetView.enabled = false;
             _player.gameObject.SetActive(true);
-            _message = "ENDLESS WORLD — terrain streams by 16×16 X/Y chunks. Move right to explore.";
             return;
         }
         DemoWorldBootstrap bootstrap = DemoWorldBootstrap.Create(settings, new Int2(startNodeX, startNodeY));
@@ -321,7 +315,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
         ILevelProgress progress = _coordinateWorld.Progress;
         _stateOwner.Save(new LevelStateMemento(_coordinateWorld.RunSeed, position.x, position.y,
             progress.GetCurrentDistance(), progress.GetCurrentDifficulty(), _safeColumn, IsOpeningGateOpen));
-        _checkpointStatus = "Checkpoint saved.";
     }
 
     public bool LoadCheckpoint()
@@ -329,7 +322,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
         if (_coordinateWorld == null || _player == null || (_bossEncounter != null && _bossEncounter.IsActive)) return false;
         if (!_stateOwner.TryLoad(out LevelStateMemento checkpoint))
         {
-            _checkpointStatus = "No valid checkpoint.";
             return false;
         }
         bool seedChanged = checkpoint.Seed != _coordinateWorld.RunSeed;
@@ -352,7 +344,6 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
         SetOpeningGateOpen(checkpoint.GateOpen);
         _safeColumn = checkpoint.SafeColumn;
         _coordinateWorld.StreamOnce();
-        _checkpointStatus = "Checkpoint loaded.";
         return true;
     }
 
@@ -568,25 +559,7 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
 
     void OnGUI()
     {
-        if (coordinateWorldMode && _coordinateWorld != null)
-        {
-            if (_bossEncounter != null && _bossEncounter.IsActive) return;
-            GUILayout.BeginArea(new Rect(12, 12, 380, 210), GUI.skin.box);
-            GUILayout.Label("ESCAPE THE 90s  /  ENDLESS WORLD");
-            GUILayout.Label("Coordinate chunks: 16×16 tiles   Loaded: " + _coordinateWorld.LoadedChunkCount);
-            GUILayout.Label("Move with A/D    Jump with Space");
-            if (_openingGate != null && !_openingGate.IsOpen)
-                GUILayout.Label("Jump into the turquoise switch to open the red gate.");
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Save checkpoint")) SaveCheckpoint();
-            if (GUILayout.Button("Load checkpoint")) LoadCheckpoint();
-            GUILayout.EndHorizontal();
-            if (!string.IsNullOrEmpty(_bossStatus)) GUILayout.Label(_bossStatus);
-            if (!string.IsNullOrEmpty(_checkpointStatus)) GUILayout.Label(_checkpointStatus);
-            GUILayout.EndArea();
-            return;
-        }
-        if (_world == null) return;
+        if (coordinateWorldMode || _world == null) return;
         _mapOverlay.Draw(_mapEdges, _mapArcades, _mapStations, _mapCenter, mapRadiusRegions, _currentStreet, FindMapPlayerPoint(), _mapReady);
         GUILayout.BeginArea(new Rect(12, 12, 365, 155), GUI.skin.box);
         GUILayout.Label("ESCAPE THE 90s  /  STREET NETWORK");
