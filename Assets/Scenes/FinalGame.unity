@@ -3342,6 +3342,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1968481421}
   - component: {fileID: 1968481420}
+  - component: {fileID: 1968481422}
   m_Layer: 0
   m_Name: World - Generated Streets
   m_TagString: Untagged
@@ -3381,6 +3382,7 @@ MonoBehaviour:
   endlessRunMode: 1
   coordinateWorldMode: 1
   _showChunkDebug: 0
+  bossEncounter: {fileID: 1968481422}
 --- !u!4 &1968481421
 Transform:
   m_ObjectHideFlags: 0
@@ -3397,6 +3399,21 @@ Transform:
   - {fileID: 170804354}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1968481422
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1968481419}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a01a7b5b6fc40b089e6efbf4d439b93, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: TL4Assembly::SiegeCoreEncounter
+  bossPrefab: {fileID: 3159229003962319650, guid: 4a9560c78f8340bdbc39d26067889206, type: 3}
+  visualPrefab: {fileID: 1917715702, guid: 1943296d3aa34f159b604096a2284067, type: 3}
+  attackVfx: {fileID: 11400000, guid: 6acd2433825a4365acae580e96d3db98, type: 2}
 --- !u!1001 &2880000000
 PrefabInstance:
   m_ObjectHideFlags: 0

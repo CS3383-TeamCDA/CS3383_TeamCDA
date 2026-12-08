@@ -11,13 +11,16 @@ public sealed class TurretBossBodyCollision : MonoBehaviour
     private Rigidbody2D body;
     private PhysicsMaterial2D material;
     private float floorY;
+    private Vector2? plantedSize;
+    private Vector2 CurrentSize => !boss.IsMobilePhase && plantedSize.HasValue ? plantedSize.Value : worldSize;
     public BoxCollider2D Shape => shape;
 
-    public void Initialize(TurretBossController controller, PlayerHealth target, float groundY)
+    public void Initialize(TurretBossController controller, PlayerHealth target, float groundY, Vector2? plantedFootprint = null)
     {
         boss = controller;
         player = target;
         floorY = groundY;
+        plantedSize = plantedFootprint;
         shape = GetComponent<BoxCollider2D>();
         if (shape == null) { shape = gameObject.AddComponent<BoxCollider2D>(); }
         body = GetComponent<Rigidbody2D>();
@@ -51,10 +54,11 @@ public sealed class TurretBossBodyCollision : MonoBehaviour
         }
         transform.rotation = Quaternion.identity;
         Vector3 scale = transform.lossyScale;
-        shape.size = new Vector2(worldSize.x / Mathf.Max(0.001f, Mathf.Abs(scale.x)),
-            worldSize.y / Mathf.Max(0.001f, Mathf.Abs(scale.y)));
+        Vector2 size = CurrentSize;
+        shape.size = new Vector2(size.x / Mathf.Max(0.001f, Mathf.Abs(scale.x)),
+            size.y / Mathf.Max(0.001f, Mathf.Abs(scale.y)));
         shape.offset = transform.InverseTransformPoint(new Vector3(transform.position.x,
-            floorY + worldSize.y * 0.5f, transform.position.z));
+            floorY + size.y * 0.5f, transform.position.z));
     }
 
     public Vector3 ConstrainMove(Vector3 desired)
@@ -62,21 +66,22 @@ public sealed class TurretBossBodyCollision : MonoBehaviour
         if (boss == null || boss.IsDefeated || player == null || player.IsDead) { return desired; }
         SyncShape();
         Physics2D.SyncTransforms();
+        Vector2 size = CurrentSize;
         float start = transform.position.x;
         float dx = desired.x - start;
         foreach (Collider2D targetShape in player.GetComponentsInChildren<Collider2D>())
         {
             if (!targetShape.enabled || targetShape.isTrigger) { continue; }
             Bounds bounds = targetShape.bounds;
-            if (bounds.min.y >= floorY + worldSize.y || bounds.max.y <= floorY) { continue; }
+            if (bounds.min.y >= floorY + size.y || bounds.max.y <= floorY) { continue; }
             if (dx > 0f && bounds.center.x >= start)
             {
-                float limit = bounds.min.x - worldSize.x * 0.5f - 0.015f;
+                float limit = bounds.min.x - size.x * 0.5f - 0.015f;
                 desired.x = Mathf.Min(desired.x, Mathf.Max(start, limit));
             }
             else if (dx < 0f && bounds.center.x <= start)
             {
-                float limit = bounds.max.x + worldSize.x * 0.5f + 0.015f;
+                float limit = bounds.max.x + size.x * 0.5f + 0.015f;
                 desired.x = Mathf.Max(desired.x, Mathf.Min(start, limit));
             }
         }

@@ -8,7 +8,7 @@ namespace EscapeThe90s.WorldGen.Demo
 {
 /// <summary>Playable generated world. Coordinate streaming is the default; graph mode remains available for compatibility.</summary>
 [DefaultExecutionOrder(-1000)]
-public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
+public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>, IDependent<IGameState>
 {
     public WorldGenSettings settings;
     public WorldArt art;
@@ -29,6 +29,12 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     public bool coordinateWorldMode = true;
     [SerializeField, Tooltip("Draw loaded chunk bounds and (X, Y) labels. Enable Game view Gizmos to see them there.")]
     private bool _showChunkDebug;
+    [SerializeField] private MonoBehaviour bossEncounter;
+    private const ulong SiegeCoreId = 1UL;
+    private IBossEncounter _bossEncounter;
+    private IGameState _gameState;
+    private bool _siegeCoreDefeated;
+    private string _bossStatus;
 
     WorldNetwork _world;
     StreetView _streetView;
@@ -84,6 +90,8 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
 
     void Awake()
     {
+        _bossEncounter = bossEncounter as IBossEncounter;
+        if (_bossEncounter != null) _bossEncounter.OnEncounterEnded += HandleBossEnded;
         _streetView = streetView != null ? streetView : GetComponentInChildren<StreetView>();
         if (_streetView != null) _streetView.enabled = false;
         if (player != null)
@@ -96,6 +104,49 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     }
 
     public void Inject(IGameplaySessionState sessionState) { _sessionState = sessionState; }
+
+    public void Inject(IGameState gameState)
+    {
+        if (_gameState != null) _gameState.OnStateTypeChanged -= HandleBossRunReset;
+        _gameState = gameState;
+        _gameState.OnStateTypeChanged += HandleBossRunReset;
+    }
+
+    private void HandleBossRunReset(GameStateChange change)
+    {
+        if (!change.IsNewRun) return;
+        _siegeCoreDefeated = false;
+        _bossStatus = null;
+    }
+
+    private bool CanEnterSiegeCore => _bossEncounter != null && !_bossEncounter.IsActive &&
+        !_siegeCoreDefeated && _gameState != null && _gameState.CurrentStateType == GameStateType.Playing &&
+        _coordinateWorld != null && _coordinateWorld.Progress.GetCurrentDistance() >= 3 * WorldChunkCoord.Size &&
+        _playerCollider != null && _playerCollider.IsTouchingLayers(_groundMask);
+
+    private void TryEnterSiegeCore()
+    {
+        if (!CanEnterSiegeCore) return;
+        int level = Mathf.Max(1, Mathf.FloorToInt(_coordinateWorld.Progress.GetCurrentDifficulty()));
+        var position = new WorldPosition2D(_player.position.x, _player.position.y);
+        if (!_bossEncounter.TryStart(new BossEncounterRequest(SiegeCoreId, position, level,
+            unchecked((int)_coordinateWorld.RunSeed)))) return;
+
+        _coordinateWorld.enabled = false;
+        if (_cameraFollow != null) _cameraFollow.enabled = false;
+        if (_musicPlayer != null) _musicPlayer.enabled = false;
+        _bossStatus = null;
+    }
+
+    private void HandleBossEnded(BossEncounterResult result)
+    {
+        if (_coordinateWorld != null) _coordinateWorld.enabled = true;
+        if (_cameraFollow != null) _cameraFollow.enabled = true;
+        if (_musicPlayer != null) _musicPlayer.enabled = true;
+        if (result.Outcome != BossEncounterOutcome.Defeated) return;
+        _siegeCoreDefeated = true;
+        _bossStatus = $"Siege Core defeated. +{result.CoinReward} coins.";
+    }
 
     void Start() { TryInitializeAfterGameStarts(); }
 
@@ -191,6 +242,7 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
         }
         if (coordinateWorldMode && _coordinateWorld != null)
         {
+            if (_bossEncounter != null && _bossEncounter.IsActive) return;
             _coordinateWorld.SetChunkDebugEnabled(_showChunkDebug);
             UpdatePitRecovery();
             return;
@@ -239,7 +291,7 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
 
     public void SaveCheckpoint()
     {
-        if (_coordinateWorld == null || _player == null) return;
+        if (_coordinateWorld == null || _player == null || (_bossEncounter != null && _bossEncounter.IsActive)) return;
         _coordinateWorld.StreamOnce();
         Vector3 position = _player.position;
         ILevelProgress progress = _coordinateWorld.Progress;
@@ -250,7 +302,7 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
 
     public bool LoadCheckpoint()
     {
-        if (_coordinateWorld == null || _player == null) return false;
+        if (_coordinateWorld == null || _player == null || (_bossEncounter != null && _bossEncounter.IsActive)) return false;
         if (!_stateOwner.TryLoad(out LevelStateMemento checkpoint))
         {
             _checkpointStatus = "No valid checkpoint.";
@@ -491,7 +543,8 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
     {
         if (coordinateWorldMode && _coordinateWorld != null)
         {
-            GUILayout.BeginArea(new Rect(12, 12, 380, 165), GUI.skin.box);
+            if (_bossEncounter != null && _bossEncounter.IsActive) return;
+            GUILayout.BeginArea(new Rect(12, 12, 380, 210), GUI.skin.box);
             GUILayout.Label("ESCAPE THE 90s  /  ENDLESS WORLD");
             GUILayout.Label("Coordinate chunks: 16×16 tiles   Loaded: " + _coordinateWorld.LoadedChunkCount);
             GUILayout.Label("Move with A/D    Jump with Space");
@@ -501,6 +554,8 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
             if (GUILayout.Button("Save checkpoint")) SaveCheckpoint();
             if (GUILayout.Button("Load checkpoint")) LoadCheckpoint();
             GUILayout.EndHorizontal();
+            if (CanEnterSiegeCore && GUILayout.Button("Enter Siege Core Arena")) TryEnterSiegeCore();
+            if (!string.IsNullOrEmpty(_bossStatus)) GUILayout.Label(_bossStatus);
             if (!string.IsNullOrEmpty(_checkpointStatus)) GUILayout.Label(_checkpointStatus);
             GUILayout.EndArea();
             return;
@@ -581,6 +636,8 @@ public class WorldNetworkDemo : MonoBehaviour, IDependent<IGameplaySessionState>
 
     void OnDestroy()
     {
+        if (_gameState != null) _gameState.OnStateTypeChanged -= HandleBossRunReset;
+        if (_bossEncounter != null) _bossEncounter.OnEncounterEnded -= HandleBossEnded;
         if (_generatedContent != null) _generatedContent.Dispose();
         if (_generatedCoordinateContent != null) _generatedCoordinateContent.Dispose();
         if (_ownsPlayer && _player != null)

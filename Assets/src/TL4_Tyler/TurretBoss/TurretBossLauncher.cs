@@ -43,7 +43,7 @@ public sealed class TurretBossLauncher : MonoBehaviour
     public void SetOrigin(Vector2 position)
     {
         origin = position;
-        if (field != null) { field.SetBossOrigin(EffectiveOrigin, -1f, 0f); }
+        if (field != null) { field.SetBossOrigin(EffectiveOrigin - Vector2.up * field.FloorY, -1f, 0f); }
     }
 
     public bool TryStart(TurretBossPayload kind, int attackDamage, bool varyBarrage = false)
@@ -151,7 +151,7 @@ public sealed class TurretBossLauncher : MonoBehaviour
     {
         Stage = next;
         elapsed = 0f;
-        field.SetBossOrigin(EffectiveOrigin, -1f, 0f);
+        field.SetBossOrigin(EffectiveOrigin - Vector2.up * field.FloorY, -1f, 0f);
         field.SetState(next, target.position.x, damage);
         OnStageChanged?.Invoke(next);
     }

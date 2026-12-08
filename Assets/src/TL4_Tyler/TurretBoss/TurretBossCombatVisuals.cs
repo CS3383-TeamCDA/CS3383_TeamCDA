@@ -8,17 +8,19 @@ public sealed class TurretBossCombatVisuals : MonoBehaviour
     private TurretBossVisualRig rig;
     private TurretBossLauncher launcher;
     private float floorY;
+    private float visualScale;
     private TurretBossAttackState previousState;
     private bool previousCore;
     private bool bound;
 
     public void Initialize(TurretBossController controller, TurretBossVisualRig visuals,
-        TurretBossAttackField field, float arenaFloorY)
+        TurretBossAttackField field, float arenaFloorY, float scale = 0.5f)
     {
         Unbind();
         boss = controller;
         rig = visuals;
         floorY = arenaFloorY;
+        visualScale = scale;
         if (boss == null || rig == null || field == null) { return; }
         launcher = boss.Launcher;
         if (launcher == null) { return; }
@@ -83,7 +85,7 @@ public sealed class TurretBossCombatVisuals : MonoBehaviour
     private void FollowController()
     {
         rig.transform.position = new Vector3(boss.transform.position.x, floorY, 0f);
-        rig.transform.localScale = new Vector3(boss.FacingDirection * 0.5f, 0.5f, 1f);
+        rig.transform.localScale = new Vector3(boss.FacingDirection * visualScale, visualScale, 1f);
     }
 
     private void OnLauncherStage(TurretBossAttackState stage)

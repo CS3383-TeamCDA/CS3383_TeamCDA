@@ -16,6 +16,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
     private readonly List<TurretBossVfxBurst> aftermath = new List<TurretBossVfxBurst>();
     public void ConfigureVfx(TurretBossVfxSet effects) { vfx = effects; }
     private PlayerHealth player;
+    internal float FloorY { get; private set; }
     private readonly List<Collider2D> overlapResults = new List<Collider2D>(8);
     private Sprite square;
     private TurretBossAttackState state;
@@ -47,7 +48,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
     public void SetMobileFloorOrigin(bool mobile) { mobileFloorOrigin = mobile; }
     private Vector2 FloorOrigin => mobileFloorOrigin
         ? new Vector2(bossOrigin.x + aimDirection * 0.95f, 0.25f)
-        : floorMuzzle != null ? (Vector2)floorMuzzle.position
+        : floorMuzzle != null ? (Vector2)floorMuzzle.position - Vector2.up * FloorY
         : new Vector2(bossOrigin.x + aimDirection * 1.5f, 0.25f);
     private Transform beamMuzzle;
     public void BindBeamMuzzle(Transform muzzle) { beamMuzzle = muzzle; }
@@ -83,7 +84,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
         GameObject child = new GameObject("Launcher projectiles and warnings");
         child.transform.SetParent(transform);
         TurretBossAttackField separate = child.AddComponent<TurretBossAttackField>();
-        separate.Initialize(player, square);
+        separate.Initialize(player, square, FloorY);
         separate.launcherModule = true;
         separate.ConfigureVfx(vfx);
         return separate;
@@ -126,15 +127,15 @@ public sealed class TurretBossAttackField : MonoBehaviour
         Skin(dashWake, vfx != null ? vfx.shockwaves : null, progress, state != TurretBossAttackState.ShortCharge);
         dashWake.flipX = dashDirection < 0f;
         lastResolvedDashX = toX;
-        Vector2 centerline = visualRig != null ? visualRig.BodyCenter : new Vector2(toX, 1f);
+        Vector2 centerline = visualRig != null ? visualRig.BodyCenter - Vector2.up * FloorY : new Vector2(toX, 1f);
         // Use the current logical X plus visual body sway, never an animated foot anchor.
         if (visualRig != null) { centerline.x += toX - visualRig.transform.position.x; }
         lastDashCenter = centerline + new Vector2(dashDirection * chargeBodyOffset.x, chargeBodyOffset.y);
         int groundLayer = LayerMask.NameToLayer("Ground");
         if (groundLayer >= 0)
         {
-            RaycastHit2D ground = Physics2D.Raycast(lastDashCenter + Vector2.up * 2f, Vector2.down, 6f, 1 << groundLayer);
-            if (ground.collider != null) { lastDashCenter.y = ground.point.y + chargeBoxSize.y * 0.5f - chargeGroundInset; }
+            RaycastHit2D ground = Physics2D.Raycast(lastDashCenter + Vector2.up * (FloorY + 2f), Vector2.down, 6f, 1 << groundLayer);
+            if (ground.collider != null) { lastDashCenter.y = ground.point.y - FloorY + chargeBoxSize.y * 0.5f - chargeGroundInset; }
         }
         bool hasArt = vfx != null && vfx.shockwaves != null && vfx.shockwaves.Length > 0;
         Display(dashWake, lastDashCenter, chargeBoxSize, hasArt);
@@ -155,9 +156,10 @@ public sealed class TurretBossAttackField : MonoBehaviour
     public const float BeamBottom = 0.95f;
     public const float BeamTop = 1.55f;
 
-    public void Initialize(PlayerHealth target, Sprite sprite)
+    public void Initialize(PlayerHealth target, Sprite sprite, float floorY = 0f)
     {
         player = target;
+        FloorY = floorY;
         square = sprite;
         beam = Visual("Cannon beam", Color.cyan);
         warningBeamMaterial = beam.sharedMaterial;
@@ -196,7 +198,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
     private void Display(SpriteRenderer renderer, Vector2 center, Vector2 size, bool visible)
     {
         renderer.enabled = visible;
-        renderer.transform.position = center;
+        renderer.transform.position = center + Vector2.up * FloorY;
         Vector2 bounds = renderer.sprite != null ? (Vector2)renderer.sprite.bounds.size : Vector2.one;
         if (renderer.drawMode == SpriteDrawMode.Tiled)
         {
@@ -221,7 +223,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
             aftermath.RemoveAll(effect => effect == null);
             GameObject skid = new GameObject("Charge skid aftermath (visual only)");
             skid.transform.SetParent(transform, false);
-            skid.transform.position = lastDashCenter;
+            skid.transform.position = lastDashCenter + Vector2.up * FloorY;
             TurretBossVfxBurst effect = skid.AddComponent<TurretBossVfxBurst>();
             effect.Initialize(vfx.shockwaves, chargeBoxSize, 0.3f, dashDirection < 0f);
             aftermath.Add(effect);
@@ -230,15 +232,15 @@ public sealed class TurretBossAttackField : MonoBehaviour
         switch (next)
         {
             case TurretBossAttackState.BeamCharge:
-                TL4Sound.Play(this, TL4Sound.Cue.BeamCharge, bossOrigin, .44f);
+                TL4Sound.Play(this, TL4Sound.Cue.BeamCharge, bossOrigin + Vector2.up * FloorY, .44f);
                 break;
             case TurretBossAttackState.BeamFire:
-                TL4Sound.Play(this, TL4Sound.Cue.Beam, bossOrigin, .55f);
+                TL4Sound.Play(this, TL4Sound.Cue.Beam, bossOrigin + Vector2.up * FloorY, .55f);
                 break;
             case TurretBossAttackState.ShortCharge:
             case TurretBossAttackState.LongCharge:
             case TurretBossAttackState.Stomping:
-                TL4Sound.Play(this, TL4Sound.Cue.Charge, bossOrigin, .48f);
+                TL4Sound.Play(this, TL4Sound.Cue.Charge, bossOrigin + Vector2.up * FloorY, .48f);
                 break;
         }
         if (next == TurretBossAttackState.ShortCharge || next == TurretBossAttackState.LongCharge) { dashDirection = aimDirection; }
@@ -252,12 +254,12 @@ public sealed class TurretBossAttackField : MonoBehaviour
         if (next == TurretBossAttackState.GrenadeFlight || next == TurretBossAttackState.MissileLaunch)
         {
             payloadLaunchOrigin = bossOrigin + new Vector2(0.5f, 2.2f);
-            TL4Sound.Play(this, TL4Sound.Cue.Launch, payloadLaunchOrigin, .42f);
+            TL4Sound.Play(this, TL4Sound.Cue.Launch, payloadLaunchOrigin + Vector2.up * FloorY, .42f);
         }
         missileLocked = next == TurretBossAttackState.MissileDescent || next == TurretBossAttackState.MissileBlast;
         bool payloadImpact = next == TurretBossAttackState.GrenadeBlast || next == TurretBossAttackState.MissileBlast;
         if (payloadImpact)
-            TL4Sound.Play(this, TL4Sound.Cue.Explosion, new Vector2(landingX, 0f), .54f);
+            TL4Sound.Play(this, TL4Sound.Cue.Explosion, new Vector2(landingX, FloorY), .54f);
         if (payloadImpact &&
             vfx != null && vfx.explosions != null && vfx.explosions.Length > 0)
         {
@@ -266,8 +268,8 @@ public sealed class TurretBossAttackField : MonoBehaviour
             GameObject impact = new GameObject("Animated payload explosion (visual only)");
             impact.transform.SetParent(transform, false);
             Vector2 groundAnchor;
-            if (!EnemyBlast.TryGroundVisualAnchor(new Vector2(landingX, .5f), out groundAnchor))
-                groundAnchor = new Vector2(landingX, 0);
+            if (!EnemyBlast.TryGroundVisualAnchor(new Vector2(landingX, FloorY + .5f), out groundAnchor))
+                groundAnchor = new Vector2(landingX, FloorY);
             impact.transform.position = groundAnchor;
             TurretBossVfxBurst effect = impact.AddComponent<TurretBossVfxBurst>();
             effect.Initialize(vfx.explosions, rocket ? new Vector2(1.5f, 1.4f) : new Vector2(2f, 1f), 0.65f,
@@ -280,7 +282,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
     {
         SpriteRenderer visual = Visual("Floor bolt", Color.magenta);
         Vector2 origin = FloorOrigin;
-        TL4Sound.Play(this, TL4Sound.Cue.Fire, origin, .45f);
+        TL4Sound.Play(this, TL4Sound.Cue.Fire, origin + Vector2.up * FloorY, .45f);
         FloorShot shot = new FloorShot { X = origin.x, Y = origin.y, Direction = aimDirection, Damage = attackDamage, Visual = visual };
         shots.Add(shot);
         Skin(visual, vfx != null ? vfx.beam : null, 0f, true);
@@ -321,7 +323,7 @@ public sealed class TurretBossAttackField : MonoBehaviour
         ContactFilter2D filter = ContactFilter2D.noFilter;
         filter.useTriggers = false;
         overlapResults.Clear();
-        Physics2D.OverlapBox(center, size, 0f, filter, overlapResults);
+        Physics2D.OverlapBox(center + Vector2.up * FloorY, size, 0f, filter, overlapResults);
         foreach (Collider2D candidate in overlapResults)
         {
             if (candidate != null && candidate.enabled && !candidate.isTrigger &&
@@ -362,8 +364,10 @@ public sealed class TurretBossAttackField : MonoBehaviour
             shot.X += shot.Direction * 8f * delta;
             Skin(shot.Visual, vfx != null ? vfx.beam : null, elapsed * 2f, true);
             Display(shot.Visual, new Vector2(shot.X, shot.Y), new Vector2(0.6f, 0.22f), true);
+            // The sprite includes a glow around the bolt. Sweep the bright core for contact.
+            const float boltCoreWidth = 0.32f;
             bool struck = Overlaps(new Vector2((previousX + shot.X) * 0.5f, shot.Y),
-                new Vector2(Mathf.Abs(previousX - shot.X) + 0.6f, 0.22f));
+                new Vector2(Mathf.Abs(previousX - shot.X) + boltCoreWidth, 0.22f));
             if (struck) { player.TakeDamage(shot.Damage); }
             if (struck || shot.X < -11f || shot.X > 11f)
             {
